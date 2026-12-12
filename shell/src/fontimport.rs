@@ -101,18 +101,22 @@ pub fn start(input: Input, progress: Arc<Mutex<Progress>>) {
 
 fn run(input: Input, progress: &Arc<Mutex<Progress>>) -> Result<(usize, usize), String> {
     match input {
-        Input::Zip(path) => import_zip(&path, progress),
+        Input::Zip(path) => import_zip(&path, &user_font_dir()?, progress),
         Input::Link(link) => {
             let url = direct_url(&link)?;
             let dir = cache_dir();
             std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
             let file = dir.join("fonts-import.zip");
             set(progress, |p| p.step = "Downloading…".into());
-            let r = download(&url, &file).and_then(|()| import_zip(&file, progress));
+            let r = download(&url, &file).and_then(|()| import_zip(&file, &user_font_dir()?, progress));
             let _ = std::fs::remove_file(&file);
             r
         }
     }
+}
+
+fn user_font_dir() -> Result<PathBuf, String> {
+    crate::craft_fonts::install::user_font_dir().ok_or_else(|| "No font folder was found for this user.".to_string())
 }
 
 fn download(url: &str, file: &Path) -> Result<(), String> {
@@ -133,11 +137,10 @@ fn download(url: &str, file: &Path) -> Result<(), String> {
 
 /// Copies every font of the zip that isn't installed yet into this user's font folder.
 /// Returns (added, already installed).
-fn import_zip(path: &Path, progress: &Arc<Mutex<Progress>>) -> Result<(usize, usize), String> {
+fn import_zip(path: &Path, dest: &Path, progress: &Arc<Mutex<Progress>>) -> Result<(usize, usize), String> {
     let file = std::fs::File::open(path).map_err(|e| format!("Couldn't open the zip: {e}"))?;
     let mut zip = zip::ZipArchive::new(file).map_err(|_| "That is not a readable zip file.".to_string())?;
-    let dest = crate::craft_fonts::install::user_font_dir().ok_or("No font folder was found for this user.")?;
-    std::fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
     let have = installed_faces();
     set(progress, |p| {
         p.step = "Installing…".into();
@@ -165,7 +168,7 @@ fn import_zip(path: &Path, progress: &Arc<Mutex<Progress>>) -> Result<(usize, us
     }
     #[cfg(unix)]
     if added > 0 {
-        let _ = std::process::Command::new("fc-cache").arg("-f").arg(&dest).status();
+        let _ = std::process::Command::new("fc-cache").arg("-f").arg(dest).status();
     }
     Ok((added, skipped))
 }
@@ -216,6 +219,20 @@ fn all_installed(faces: &[(String, String)], have: &std::collections::HashSet<(S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// By hand: CRAFT_TEST_FONT_ZIP=/path/fonts.zip CRAFT_TEST_FONT_DEST=/empty/folder cargo test import_a_real_zip -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn import_a_real_zip() {
+        let zip = std::env::var("CRAFT_TEST_FONT_ZIP").expect("CRAFT_TEST_FONT_ZIP");
+        let dest = PathBuf::from(std::env::var("CRAFT_TEST_FONT_DEST").expect("CRAFT_TEST_FONT_DEST"));
+        let progress = Arc::new(Mutex::new(Progress::default()));
+        let (added, skipped) = import_zip(Path::new(&zip), &dest, &progress).unwrap();
+        println!("added {added}, skipped (already installed) {skipped}");
+        let again = import_zip(Path::new(&zip), &dest, &progress).unwrap();
+        println!("second run: added {}, skipped {}", again.0, again.1);
+        assert_eq!(again.0, 0, "a second import adds nothing");
+    }
 
     #[test]
     fn a_drive_link_becomes_a_direct_download() {
