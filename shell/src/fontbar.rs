@@ -106,6 +106,10 @@ pub struct FontBar {
     card: Option<(u64, bool)>,
     /// A download in progress.
     download: Option<Download>,
+    /// The private font source (src/fontsrc.rs), set by the app each frame when a token is saved.
+    pub source: Option<crate::fontsrc::Source>,
+    /// Fonts already fetched by themselves this session (one try each).
+    tried: HashSet<String>,
 }
 
 /// (tab, family, the folder the files went to or what went wrong).
@@ -187,6 +191,15 @@ pub fn show(bar: &mut FontBar, settings: &mut Settings, tab: u64, doc: &mut Doc,
             st.missing = missing.into_iter().filter(|m| !metric_twin(&m.name).iter().any(|t| doc.has_font(t))).collect();
             st.pick = st.pick.min(st.missing.len().saturating_sub(1));
         }
+    }
+    // A font the private source has is fetched by itself, one try each.
+    if settings.font_source_auto
+        && bar.source.is_some()
+        && bar.download.is_none()
+        && let Some(fam) = st.missing.iter().map(|m| m.name.clone()).find(|n| !bar.tried.contains(n))
+    {
+        bar.tried.insert(fam.clone());
+        start_download(&mut bar.download, bar.source.clone(), tab, fam, true);
     }
     ui.ctx().request_repaint_after(Duration::from_secs(2));
     let dark = ui.visuals().dark_mode;
@@ -402,12 +415,7 @@ enum Action {
 fn run(bar: &mut FontBar, tab: u64, doc: &mut Doc, action: Action, now: f64) {
     let note = match action {
         Action::Download(family) => {
-            let (tx, rx) = channel();
-            let f = family.clone();
-            std::thread::spawn(move || {
-                let _ = tx.send(google_fonts(&f));
-            });
-            bar.download = Some((tab, family, rx));
+            start_download(&mut bar.download, bar.source.clone(), tab, family, false);
             return;
         }
         Action::Windows => {
@@ -435,6 +443,28 @@ fn run(bar: &mut FontBar, tab: u64, doc: &mut Doc, action: Action, now: f64) {
     finish(bar, tab, note, now);
 }
 
+/// Starts fetching `family`: from the private font source when there is one and it has the font,
+/// otherwise from Google Fonts.
+fn start_download(slot: &mut Option<Download>, source: Option<crate::fontsrc::Source>, tab: u64, family: String, only_source: bool) {
+    let (tx, rx) = channel();
+    let f = family.clone();
+    std::thread::spawn(move || {
+        if let Some(src) = source {
+            match src.fetch_family(&f) {
+                Ok(Some(dir)) => {
+                    let _ = tx.send(Ok(dir));
+                    return;
+                }
+                Ok(None) => {}
+                Err(e) => log::warn!("font source: {e}"),
+            }
+        }
+        // Fetching by itself never goes to Google Fonts: the bar offers that on a click. An empty error is silent.
+        let _ = tx.send(if only_source { Err(String::new()) } else { google_fonts(&f) });
+    });
+    *slot = Some((tab, family, rx));
+}
+
 /// A finished download: install what came, from the folder it went to.
 fn poll_download(bar: &mut FontBar, tab: u64, doc: &mut Doc, now: f64) {
     let Some((t, family, rx)) = &bar.download else { return };
@@ -447,9 +477,13 @@ fn poll_download(bar: &mut FontBar, tab: u64, doc: &mut Doc, now: f64) {
             if doc.kind() != Kind::Deck {
                 share(std::slice::from_ref(&dir), None);
             }
-            let r = installed(doc.add_fonts(json!({ "folder": dir.to_string_lossy() })), "Google Fonts");
+            let r = installed(doc.add_fonts(json!({ "folder": dir.to_string_lossy() })), "the font source");
             let _ = std::fs::remove_dir_all(&dir);
             r
+        }
+        Ok(Err(e)) if e.is_empty() => {
+            bar.download = None;
+            return;
         }
         Ok(Err(e)) => (e, false),
         Err(std::sync::mpsc::TryRecvError::Empty) => return,
@@ -498,7 +532,7 @@ fn installed(r: Result<serde_json::Value, String>, from: &str) -> (String, bool)
 
 /// A new folder `<prefix>-<n>` in the temporary folder that only this user can open: made here
 /// (never one that's already there, which another user could have put in place).
-fn private_temp_dir(prefix: &str) -> Result<PathBuf, String> {
+pub(crate) fn private_temp_dir(prefix: &str) -> Result<PathBuf, String> {
     let base = std::env::temp_dir();
     let start = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     for n in 0..100u128 {
@@ -568,7 +602,7 @@ fn google_fonts(family: &str) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-fn agent() -> ureq::Agent {
+pub(crate) fn agent() -> ureq::Agent {
     let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
     ureq::Agent::config_builder()
         .http_status_as_error(false)

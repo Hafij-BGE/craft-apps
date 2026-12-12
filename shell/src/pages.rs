@@ -167,6 +167,67 @@ impl SuiteApp {
                     });
                 });
                 #[cfg(feature = "ai")]
+                card(
+                    ui,
+                    &pal,
+                    "Font source",
+                    "A private GitHub repository that holds your fonts (a missing font is fetched from it first). It is read with a token you type once: kept in the system keyring or a private file, never in the app.",
+                    |ui| {
+                        grid(ui, "fontsrc", |ui| {
+                            ui.label("Repository");
+                            ui.text_edit_singleline(&mut self.settings.font_source);
+                            ui.end_row();
+                            ui.label("Token");
+                            let saved = self.ai.keys.get(crate::fontsrc::KEY_NAME).map(str::to_string);
+                            ui.horizontal(|ui| match saved {
+                                Some(t) => {
+                                    ui.label(format!("✓ saved ({})", crate::ai::keys::masked(&t)));
+                                    if ui.button("Remove").clicked() {
+                                        self.ai.keys.remove(crate::fontsrc::KEY_NAME);
+                                    }
+                                }
+                                None => {
+                                    if crate::fontsrc::built_in_token().is_some() {
+                                        ui.label("✓ built into this app");
+                                    }
+                                    ui.add(egui::TextEdit::singleline(&mut self.font_token_edit).password(true).hint_text("read-only token"));
+                                    if ui.add_enabled(!self.font_token_edit.trim().is_empty(), egui::Button::new("Save")).clicked() {
+                                        let t = std::mem::take(&mut self.font_token_edit);
+                                        self.ai.keys.set(crate::fontsrc::KEY_NAME, &t);
+                                    }
+                                }
+                            });
+                            ui.end_row();
+                            ui.label("Missing fonts");
+                            ui.checkbox(&mut self.settings.font_source_auto, "Fetch a missing font from the source by itself");
+                            ui.end_row();
+                            ui.label("All fonts");
+                            ui.vertical(|ui| {
+                                let token = self.ai.keys.get(crate::fontsrc::KEY_NAME).map(str::to_string).or_else(crate::fontsrc::built_in_token).unwrap_or_default();
+                                let src = crate::fontsrc::Source::new(&self.settings.font_source, &token);
+                                let (running, done, total, result) = {
+                                    let p = self.font_progress.lock().unwrap_or_else(|e| e.into_inner());
+                                    (p.running, p.done, p.total, p.result.clone())
+                                };
+                                let label = if running { format!("Installing… {done} of {total}") } else { "Install all fonts from the source".to_string() };
+                                if ui.add_enabled(src.is_some() && !running, egui::Button::new(label)).clicked()
+                                    && let Some(src) = src
+                                {
+                                    crate::fontsrc::start_install_all(src, self.font_progress.clone());
+                                }
+                                if running {
+                                    ui.ctx().request_repaint_after(std::time::Duration::from_millis(400));
+                                }
+                                if let Some((text, ok)) = result {
+                                    let color = if ok { egui::Color32::from_rgb(24, 128, 56) } else { egui::Color32::from_rgb(217, 48, 37) };
+                                    ui.label(RichText::new(text).size(12.5).color(color));
+                                }
+                            });
+                            ui.end_row();
+                        });
+                    },
+                );
+                #[cfg(feature = "ai")]
                 crate::ai::settings_card(self, ui, &pal);
                 card(ui, &pal, "About and updates", "", |ui| {
                     ui.label(format!("{} {}", crate::kind::Kind::THIS.app_name(), crate::update::installed_version()));

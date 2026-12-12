@@ -91,6 +91,9 @@ pub struct SuiteApp {
     close_requested: bool,
     pub updater: update::Updater,
     fontbar: crate::fontbar::FontBar,
+    /// Settings › Font source: "Install all" progress and the token being typed.
+    pub(crate) font_progress: std::sync::Arc<std::sync::Mutex<crate::fontsrc::Progress>>,
+    pub(crate) font_token_edit: String,
     #[cfg(feature = "ai")]
     pub ai: crate::ai::Ai,
     pub title_sent: String,
@@ -182,6 +185,8 @@ impl SuiteApp {
             close_requested: false,
             updater: update::Updater::new(),
             fontbar: Default::default(),
+            font_progress: Default::default(),
+            font_token_edit: String::new(),
             #[cfg(feature = "ai")]
             ai: crate::ai::Ai::new(),
             title_sent: String::new(),
@@ -982,6 +987,13 @@ impl eframe::App for SuiteApp {
         let mut title_h = crate::tabbar::APP_TITLE_H;
         let active = self.active;
         if let Some(Tab { content: Content::Doc(doc), .. }) = self.tabs.iter_mut().find(|t| t.id == active) {
+            #[cfg(feature = "ai")]
+            {
+                self.ai.keys.ensure_started();
+                // The token the user saved wins over the one built into the program.
+                let token = self.ai.keys.get(crate::fontsrc::KEY_NAME).map(str::to_string).or_else(crate::fontsrc::built_in_token).unwrap_or_default();
+                self.fontbar.source = crate::fontsrc::Source::new(&self.settings.font_source, &token);
+            }
             if !presenting {
                 crate::fontbar::show(&mut self.fontbar, &mut self.settings, id, doc, ui);
             }

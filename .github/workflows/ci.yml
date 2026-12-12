@@ -62,6 +62,8 @@ jobs:
           shared-key: craft-${{ matrix.app }}-linux
           save-if: ${{ github.event_name != 'pull_request' }}
       - name: Build the package
+        env:
+          CRAFT_FONT_SOURCE_SEALED: ${{ secrets.CRAFT_FONT_SOURCE_SEALED }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" PKG_CONFIG_PATH=/usr/lib/x86_64-linux-gnu/pkgconfig

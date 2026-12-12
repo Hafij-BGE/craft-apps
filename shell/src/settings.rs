@@ -314,6 +314,10 @@ pub struct Settings {
     pub ctrl_n_new_tab: bool,
     /// A bar over a document whose fonts aren't installed, offering to install them (src/fontbar.rs).
     pub font_notice: bool,
+    /// The private repository a missing font is fetched from first (src/fontsrc.rs); the token is in the keyring.
+    pub font_source: String,
+    /// Fetch a missing font from the font source by itself, without asking.
+    pub font_source_auto: bool,
     /// The introduction (src/intro.rs) was shown; it opens on the first start until then.
     pub intro_seen: bool,
 
@@ -368,6 +372,8 @@ impl Default for Settings {
             reuse_blank_tab: true,
             doc_tabs: true,
             font_notice: true,
+            font_source: crate::fontsrc::DEFAULT_REPO.to_string(),
+            font_source_auto: true,
             intro_seen: false,
             restore_tabs: true,
             single_window: true,

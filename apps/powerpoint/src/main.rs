@@ -14,6 +14,8 @@ mod ctxmenu;
 mod doctabs;
 #[path = "../../../shell/src/fontbar.rs"]
 mod fontbar;
+#[path = "../../../shell/src/fontsrc.rs"]
+mod fontsrc;
 #[path = "../../../shell/src/hosts.rs"]
 mod hosts;
 #[path = "../../../shell/src/kind.rs"]
