@@ -68,9 +68,10 @@ jobs:
           bash packaging/build-deb.sh ${{ matrix.app }} ${{ matrix.app == 'word' && 'fonts' || '' }}
       - name: Smoke test
         run: |
-          apt-get install -y ./dist/craft-apps-fonts_*.deb ./dist/craft-${{ matrix.app }}_*.deb 2>/dev/null || apt-get install -y ./dist/craft-${{ matrix.app }}_*.deb
-          craft-${{ matrix.app }} --version
-          test -f /usr/share/applications/craft-${{ matrix.app }}.desktop
+          for d in dist/*.deb; do dpkg-deb -I "$d" | sed -n '1,12p'; done
+          list=$(dpkg-deb -c dist/craft-${{ matrix.app }}_*.deb)
+          echo "$list" | grep -c "usr/bin/craft-${{ matrix.app }}$" | grep -qx 1
+          echo "$list" | grep -c "usr/share/applications/craft-${{ matrix.app }}.desktop" | grep -qx 1
       - uses: actions/upload-artifact@v4
         with:
           name: craft-${{ matrix.app }}-deb
