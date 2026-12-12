@@ -1,0 +1,177 @@
+//! The settings window (Ctrl+, or Ask AI's gear): the window, you and your files, Ask AI, about.
+//! Each app keeps its own options in its own File › Options.
+
+use egui::{RichText, Stroke, Ui, vec2};
+
+use crate::app::SuiteApp;
+use crate::settings::{AutoSave, Logo, SuiteTheme, TitleBar, UiFont};
+use crate::tabbar::Palette;
+
+/// A titled card of settings.
+pub(crate) fn card(ui: &mut Ui, pal: &Palette, title: &str, note: &str, add: impl FnOnce(&mut Ui)) {
+    ui.add_space(12.0);
+    egui::Frame::NONE.fill(pal.card).stroke(Stroke::new(1.0, pal.border)).corner_radius(12).inner_margin(18).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.label(RichText::new(title).size(16.0).strong());
+        if !note.is_empty() {
+            ui.label(RichText::new(note).size(12.5).weak());
+        }
+        ui.add_space(10.0);
+        add(ui);
+    });
+}
+
+const SPELL_LANGUAGES: &[(&str, &str)] = &[
+    ("", "The app's own"),
+    ("en-US", "English (United States)"),
+    ("en-GB", "English (United Kingdom)"),
+    ("tr-TR", "Turkish"),
+    ("bn-BD", "Bangla"),
+    ("de-DE", "German"),
+    ("fr-FR", "French"),
+    ("es-ES", "Spanish"),
+    ("it-IT", "Italian"),
+    ("pt-BR", "Portuguese (Brazil)"),
+    ("nl-NL", "Dutch"),
+    ("ar-SA", "Arabic"),
+    ("hi-IN", "Hindi"),
+];
+
+fn grid(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui)) {
+    egui::Grid::new(id).num_columns(2).spacing(vec2(24.0, 10.0)).min_col_width(150.0).show(ui, add);
+}
+
+impl SuiteApp {
+    pub(crate) fn settings_window(&mut self, ctx: &egui::Context) {
+        if !self.settings_open {
+            return;
+        }
+        let dark = crate::tabbar::is_dark(self, ctx);
+        let pal = crate::tabbar::palette(dark);
+        let mut open = true;
+        egui::Window::new("Settings").open(&mut open).collapsible(false).default_size([640.0, 620.0]).show(ctx, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                card(ui, &pal, "Window", "", |ui| {
+                    grid(ui, "window", |ui| {
+                        let s = &mut self.settings;
+                        ui.label("Title bar");
+                        ui.vertical(|ui| {
+                            ui.radio_value(&mut s.title_bar, TitleBar::InApp, "Window buttons in the app's top bar");
+                            ui.radio_value(&mut s.title_bar, TitleBar::System, "The desktop's title bar");
+                        });
+                        ui.end_row();
+                        ui.label("Interface");
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
+                                ui.label("Font");
+                                font_picker(ui, &mut s.ui_font);
+                            });
+                            ui.checkbox(&mut s.same_size, "Set the interface size");
+                            if s.same_size {
+                                ui.add(egui::Slider::new(&mut s.ui_size, 75..=200).text("size").suffix(" %"));
+                            }
+                        });
+                        ui.end_row();
+                        ui.label("Theme");
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
+                                for t in SuiteTheme::ALL {
+                                    ui.radio_value(&mut s.theme, t, t.label());
+                                }
+                            });
+                            ui.checkbox(&mut s.apps_follow_theme, "The app uses it");
+                        });
+                        ui.end_row();
+                        ui.label("Logo");
+                        ui.horizontal_wrapped(|ui| {
+                            for l in Logo::ALL {
+                                ui.radio_value(&mut s.logo, l, l.label());
+                            }
+                        });
+                        ui.end_row();
+                    });
+                });
+                card(ui, &pal, "You and your files", "Empty or \"app's own\" leaves the app's own choice.", |ui| {
+                    grid(ui, "you", |ui| {
+                        let s = &mut self.settings;
+                        ui.label("Name");
+                        ui.text_edit_singleline(&mut s.user_name);
+                        ui.end_row();
+                        ui.label("Initials");
+                        ui.text_edit_singleline(&mut s.user_initials);
+                        ui.end_row();
+                        ui.label("AutoSave");
+                        ui.horizontal(|ui| {
+                            for a in AutoSave::ALL {
+                                ui.radio_value(&mut s.autosave, a, a.label());
+                            }
+                        });
+                        ui.end_row();
+                        ui.label("Spelling language");
+                        let shown = SPELL_LANGUAGES.iter().find(|(t, _)| *t == s.spell_language).map_or(s.spell_language.clone(), |(_, n)| n.to_string());
+                        egui::ComboBox::from_id_salt("spell").selected_text(shown).show_ui(ui, |ui| {
+                            for (tag, name) in SPELL_LANGUAGES {
+                                ui.selectable_value(&mut s.spell_language, tag.to_string(), *name);
+                            }
+                        });
+                        ui.end_row();
+                        #[cfg(feature = "slide")]
+                        {
+                            ui.label("New presentations");
+                            ui.checkbox(&mut s.pptx_for_new, "Save as PowerPoint (.pptx)");
+                            ui.end_row();
+                        }
+                        ui.label("Fonts");
+                        ui.checkbox(&mut s.font_notice, "Offer to install a document's missing fonts");
+                        ui.end_row();
+                    });
+                });
+                #[cfg(feature = "ai")]
+                crate::ai::settings_card(self, ui, &pal);
+                card(ui, &pal, "About and updates", "", |ui| {
+                    ui.label(format!("{} {}", crate::kind::Kind::THIS.app_name(), crate::update::installed_version()));
+                    ui.label(format!("Developed by {}", crate::CREATOR));
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        ui.label(format!("Source: {}: ", crate::SOURCE));
+                        ui.hyperlink_to("WordCraft", "https://github.com/storytold/wordcraft");
+                        ui.label(", ");
+                        ui.hyperlink_to("DeckCraft", "https://github.com/storytold/deckcraft");
+                        ui.label(" and ");
+                        ui.hyperlink_to("GridCraft", "https://github.com/storytold/gridcraft");
+                        ui.label(".");
+                    });
+                    ui.checkbox(&mut self.settings.check_updates_on_start, "Check for updates at start");
+                });
+            });
+        });
+        if !open {
+            self.settings_open = false;
+        }
+    }
+}
+
+fn font_picker(ui: &mut egui::Ui, font: &mut UiFont) {
+    let system = crate::uifont::system_family().unwrap_or_else(|| "Inter".into());
+    let label = |f: &UiFont| match f {
+        UiFont::Own => "Each app's own".to_string(),
+        UiFont::System => format!("System font ({system})"),
+        UiFont::Inter => "Inter".to_string(),
+        UiFont::Family(name) => name.clone(),
+    };
+    egui::ComboBox::from_id_salt("ui-font")
+        .selected_text(label(font))
+        .width(240.0)
+        .height(360.0)
+        .show_ui(ui, |ui| {
+            for choice in [UiFont::System, UiFont::Inter, UiFont::Own] {
+                let text = label(&choice);
+                ui.selectable_value(font, choice, text);
+            }
+            ui.separator();
+            for family in crate::uifont::families() {
+                let choice = UiFont::Family(family.clone());
+                ui.selectable_value(font, choice, family);
+            }
+        });
+}

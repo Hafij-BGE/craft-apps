@@ -1,0 +1,85 @@
+[package]
+name = "craft-excel"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Excel: ArtCraft's Gridcraft with Ask AI, the Craft right-click menu and shared fonts"
+
+# A workspace of its own, with its own Cargo.lock and [patch] pins (the ones of upstream/gridcraft).
+[workspace]
+
+[[bin]]
+name = "craft-excel"
+path = "src/main.rs"
+
+[dependencies]
+gridcraft-engine = { path = "../../upstream/gridcraft/crates/engine" }
+gridcraft-ui-egui = { path = "../../upstream/gridcraft/crates/ui-egui" }
+deckcraft-fonts = { path = "../../upstream/deckcraft/crates/fonts" }
+craft-print = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", features = ["ui"] }
+
+egui = "0.37"
+eframe = { version = "0.37", default-features = false, features = ["default_fonts", "wgpu", "accesskit", "clipboard", "links", "wayland", "x11"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+image = { version = "0.25", default-features = false, features = ["png"] }
+rfd = "0.17"
+arboard = { version = "3.6", default-features = false, features = ["image-data", "wayland-data-control"] }
+pollster = "0.4"
+tempfile = "3"
+craft-ai-core = { path = "../../crates/ai-core", optional = true }
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier", "json", "gzip"] }
+wry = { version = "0.57", optional = true }
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+winit = { version = "0.30", default-features = false, features = ["x11"] }
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+wl-clipboard-rs = "0.9"
+x11rb = { version = "0.13", features = ["xinput"] }
+gtk = { version = "0.18", optional = true }
+gdkx11 = { version = "0.18", optional = true }
+webkit2gtk = { version = "=2.0.2", features = ["v2_38"], optional = true }
+x11-dl = { version = "2.21", optional = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["UI_ViewManagement", "System_UserProfile"] }
+clipboard-win = { version = "5.4", features = ["std"] }
+
+[features]
+default = ["sheet", "ai", "webview"]
+word = []
+slide = []
+sheet = []
+ai = ["dep:craft-ai-core"]
+webview = ["dep:wry", "dep:gtk", "dep:gdkx11", "dep:webkit2gtk", "dep:x11-dl"]
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+debug = 0
+
+[patch.crates-io]
+ecolor = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+emath = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+epaint = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+egui = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+egui-winit = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+egui_glow = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+egui_extras = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+egui_kittest = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+eframe = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "b9770908e0f304896f9658d239a7b29cf8af1564" }
+winit = { git = "https://github.com/storytold/winit.git", rev = "a517b3846ee8457d84ee4975110bfda6797c44dc" }
