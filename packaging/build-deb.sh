@@ -36,9 +36,8 @@ build_app() {
   local icon; icon="$(app_icon "$app")"
   for f in "$ROOT"/assets/hicolor/*/apps/craft-suite-$icon.*; do
     d="$(dirname "$f")"; install -Dm644 "$f" "$STAGE/usr/share/icons/hicolor/${d#"$ROOT/assets/hicolor/"}/craft-$app.${f##*.}"
-    install -Dm644 "$f" "$STAGE/usr/share/icons/hicolor/${d#"$ROOT/assets/hicolor/"}/ai.storyteller.$up.${f##*.}"
   done
-  install -Dm644 "$ROOT/upstream/$up/packaging/linux/ai.storyteller.$up.mime.xml" "$STAGE/usr/share/mime/packages/ai.storyteller.$up.xml"
+  install -Dm644 "$ROOT/upstream/$up/packaging/linux/ai.storyteller.$up.mime.xml" "$STAGE/usr/share/mime/packages/craft-apps-$up.xml"
   mkdir -p "$STAGE/usr/share/applications"
   cat >"$STAGE/usr/share/applications/craft-$app.desktop" <<EOF
 [Desktop Entry]
