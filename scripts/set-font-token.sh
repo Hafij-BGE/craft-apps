@@ -8,8 +8,13 @@ cd "$(dirname "$0")/.."
 FILE="${CRAFT_FONT_TOKEN_FILE:-$HOME/.config/craft-apps/font-token.sealed}"
 mkdir -p "$(dirname "$FILE")"
 umask 077
-IFS= read -rsp "Read-only token (paste it, nothing shows, then Enter): " token
-echo
+if [ "${1:-}" = "--clipboard" ]; then
+  # Copy the token first (in the browser); this reads it from the clipboard, no typing or pasting here.
+  if command -v wl-paste >/dev/null; then token="$(wl-paste -n)"; elif command -v xclip >/dev/null; then token="$(xclip -o -selection clipboard)"; else echo "No wl-paste or xclip."; exit 1; fi
+else
+  IFS= read -rsp "Read-only token (paste it, nothing shows, then Enter): " token
+  echo
+fi
 [ -n "$token" ] || { echo "No token entered."; rm -f "$FILE"; exit 1; }
 printf '%s' "$token" | python3 scripts/seal-font-token.py > "$FILE"
 unset token
