@@ -7,6 +7,13 @@ cd "$(dirname "$0")/.."
 v="${1:?usage: scripts/release.sh <version, like 1.1>}"
 REPO="${CRAFT_APPS_REPO:-Hafij-BGE/craft-apps}"
 export GH_TOKEN="${GH_TOKEN:-$(gh auth token -u Hafij-BGE)}"
+# The font token: the scrambled copy kept outside the repository goes to GitHub's build secret.
+TOKEN_FILE="${CRAFT_FONT_TOKEN_FILE:-$HOME/.config/craft-apps/font-token.sealed}"
+if [ -s "$TOKEN_FILE" ]; then
+  gh secret set CRAFT_FONT_SOURCE_SEALED --repo "$REPO" < "$TOKEN_FILE"
+else
+  echo "No font token yet (run scripts/set-font-token.sh): the apps build without the built-in token."
+fi
 [ "$(git branch --show-current)" = main ] || { echo "Run this on main."; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first."; exit 1; }
 echo "$v" > VERSION

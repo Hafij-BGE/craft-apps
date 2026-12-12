@@ -32,6 +32,7 @@ Created by Md. Hafijur Rahman.
 ## Release in two commands
 
 ```bash
-./scripts/set-font-token.sh   # once: the font repository's read-only token goes into the build
+./scripts/set-font-token.sh   # once: asks for the font repository's read-only token (hidden), keeps it scrambled
+                              # in ~/.config/craft-apps/font-token.sealed (outside the repository); every build uses it
 ./scripts/release.sh 1.1      # version, tag, Linux .deb and Windows installers, all built on GitHub
 ```

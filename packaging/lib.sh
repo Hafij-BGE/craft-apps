@@ -5,6 +5,14 @@
 BASE="$(tr -d ' \n\r' <"$ROOT/VERSION")"
 VERSION="${CRAFT_APPS_VERSION:-$BASE}"
 
+# ---- font source: the scrambled read-only token kept outside the repository (scripts/set-font-token.sh)
+# goes into the build by itself.
+_FONT_TOKEN_FILE="${CRAFT_FONT_TOKEN_FILE:-$HOME/.config/craft-apps/font-token.sealed}"
+if [ -z "${CRAFT_FONT_SOURCE_SEALED:-}" ] && [ -s "$_FONT_TOKEN_FILE" ]; then
+  CRAFT_FONT_SOURCE_SEALED="$(tr -d ' \n\r' <"$_FONT_TOKEN_FILE")"
+fi
+export CRAFT_FONT_SOURCE_SEALED="${CRAFT_FONT_SOURCE_SEALED:-}"
+
 # The upstream commit each app was last merged from (git subtree records it).
 upstream_commit() {
   git -C "$ROOT" log -1 --grep="^git-subtree-dir: upstream/$1\$" --format=%B 2>/dev/null |
