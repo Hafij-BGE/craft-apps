@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run once: asks for the font repository's read-only token (typed hidden), scrambles it and keeps the
 # result in ~/.config/craft-apps/font-token.sealed (outside the repository, readable only by you).
-# Every later build (scripts/release.sh, packaging/build-*.sh) picks it up by itself.
+# Builds you make yourself (packaging/build-*.sh) pick it up by itself. Public releases never carry it:
+# the Microsoft fonts stay closed. Never set it as a GitHub secret of a public repository.
 # Run it again with a new token to replace it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,4 +23,4 @@ fi
 printf '%s' "$token" | python3 scripts/seal-font-token.py > "$FILE"
 unset token
 chmod 600 "$FILE"
-echo "Saved to $FILE. The next build carries the font token."
+echo "Saved to $FILE. Builds you make yourself carry the font token; public releases never do."

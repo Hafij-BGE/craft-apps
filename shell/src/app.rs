@@ -629,6 +629,42 @@ impl SuiteApp {
         self.font_source_tick();
     }
 
+    /// The warning shown once, before the font source is first used: it holds Microsoft's fonts.
+    #[cfg(feature = "ai")]
+    fn font_consent_window(&mut self, ctx: &egui::Context) {
+        if self.settings.font_source_consent || self.settings.font_source_declined {
+            return;
+        }
+        let token = self.ai.keys.get(crate::fontsrc::KEY_NAME).map(str::to_string).or_else(crate::fontsrc::built_in_token).unwrap_or_default();
+        if crate::fontsrc::Source::new(&self.settings.font_source, &token).is_none() {
+            return;
+        }
+        let mut accept = false;
+        let mut decline = false;
+        egui::Window::new("Microsoft fonts: your own responsibility")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.set_max_width(440.0);
+                ui.label(crate::fontsrc::NOTICE);
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if ui.button("I understand: use them on my own responsibility").clicked() {
+                        accept = true;
+                    }
+                    if ui.button("No, don't use them").clicked() {
+                        decline = true;
+                    }
+                });
+            });
+        if accept {
+            self.settings.font_source_consent = true;
+        } else if decline {
+            self.settings.font_source_declined = true;
+        }
+    }
+
     /// First start with a font source and its token: copy every font of it into the user's font
     /// folder (shared by all the apps), once. Another app finishing it sets `font_source_all_done`.
     #[cfg(feature = "ai")]
@@ -646,7 +682,7 @@ impl SuiteApp {
             }
             return;
         }
-        if !self.settings.font_source_install_all || self.settings.font_source_all_done || self.font_all_started || self.font_all_tried {
+        if !self.settings.font_source_consent || !self.settings.font_source_install_all || self.settings.font_source_all_done || self.font_all_started || self.font_all_tried {
             return;
         }
         let token = self.ai.keys.get(crate::fontsrc::KEY_NAME).map(str::to_string).or_else(crate::fontsrc::built_in_token).unwrap_or_default();
@@ -1026,7 +1062,7 @@ impl eframe::App for SuiteApp {
                 self.ai.keys.ensure_started();
                 // The token the user saved wins over the one built into the program.
                 let token = self.ai.keys.get(crate::fontsrc::KEY_NAME).map(str::to_string).or_else(crate::fontsrc::built_in_token).unwrap_or_default();
-                self.fontbar.source = crate::fontsrc::Source::new(&self.settings.font_source, &token);
+                self.fontbar.source = if self.settings.font_source_consent { crate::fontsrc::Source::new(&self.settings.font_source, &token) } else { None };
             }
             if !presenting {
                 crate::fontbar::show(&mut self.fontbar, &mut self.settings, id, doc, ui);
@@ -1043,6 +1079,8 @@ impl eframe::App for SuiteApp {
             self.top_right(&ctx, area, title_h, controls);
         }
         self.show_prompt(&ctx);
+        #[cfg(feature = "ai")]
+        self.font_consent_window(&ctx);
         self.settings_window(&ctx);
         self.show_toast(ui);
         if self.integrated() && !presenting {

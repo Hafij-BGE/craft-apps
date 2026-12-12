@@ -11,6 +11,9 @@ use std::sync::{Arc, Mutex};
 
 /// The secret's name in the keyring entry shared with the AI keys.
 pub const KEY_NAME: &str = "font-source";
+/// What the user must accept before the source is used.
+pub const NOTICE: &str = "This font source holds Microsoft Windows and Office fonts (such as Arial, Times New Roman, Calibri and Georgia). They are protected by copyright and licensed only to people who own Windows or Office. Use them from here only if you have the right to, and on your own responsibility: the people who made this app are not responsible for how you use them or where you put them. Do not pass them on to anyone else.";
+
 /// The default repository: the owner's own.
 pub const DEFAULT_REPO: &str = "Hafij-BGE/windows-fonts";
 

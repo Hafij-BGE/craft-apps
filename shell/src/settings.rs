@@ -322,6 +322,10 @@ pub struct Settings {
     pub font_source_install_all: bool,
     /// That install finished (so no app does it again).
     pub font_source_all_done: bool,
+    /// The user accepted the warning about Microsoft's fonts (src/fontsrc.rs `NOTICE`): the source is used only after that.
+    pub font_source_consent: bool,
+    /// The user said no to it: the source stays off and isn't asked about again.
+    pub font_source_declined: bool,
     /// The introduction (src/intro.rs) was shown; it opens on the first start until then.
     pub intro_seen: bool,
 
@@ -380,6 +384,8 @@ impl Default for Settings {
             font_source_auto: true,
             font_source_install_all: true,
             font_source_all_done: false,
+            font_source_consent: false,
+            font_source_declined: false,
             intro_seen: false,
             restore_tabs: true,
             single_window: true,

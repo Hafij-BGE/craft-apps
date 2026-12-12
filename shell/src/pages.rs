@@ -174,6 +174,16 @@ impl SuiteApp {
                     "A private GitHub repository that holds your fonts (a missing font is fetched from it first). It is read with a token you type once: kept in the system keyring or a private file, never in the app.",
                     |ui| {
                         grid(ui, "fontsrc", |ui| {
+                            ui.label("Notice");
+                            ui.vertical(|ui| {
+                                ui.label(RichText::new(crate::fontsrc::NOTICE).size(12.5));
+                                let mut agreed = self.settings.font_source_consent;
+                                if ui.checkbox(&mut agreed, "I understand: use them on my own responsibility").changed() {
+                                    self.settings.font_source_consent = agreed;
+                                    self.settings.font_source_declined = !agreed;
+                                }
+                            });
+                            ui.end_row();
                             ui.label("Repository");
                             ui.text_edit_singleline(&mut self.settings.font_source);
                             ui.end_row();
@@ -205,7 +215,7 @@ impl SuiteApp {
                             ui.vertical(|ui| {
                                 ui.checkbox(&mut self.settings.font_source_install_all, "Install every font from the source when an app first starts");
                                 let token = self.ai.keys.get(crate::fontsrc::KEY_NAME).map(str::to_string).or_else(crate::fontsrc::built_in_token).unwrap_or_default();
-                                let src = crate::fontsrc::Source::new(&self.settings.font_source, &token);
+                                let src = if self.settings.font_source_consent { crate::fontsrc::Source::new(&self.settings.font_source, &token) } else { None };
                                 let (running, done, total, result) = {
                                     let p = self.font_progress.lock().unwrap_or_else(|e| e.into_inner());
                                     (p.running, p.done, p.total, p.result.clone())

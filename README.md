@@ -29,10 +29,16 @@ packaging/build-deb.sh word       # one app
 Install `craft-apps-fonts` first (the apps depend on it); App Hub does it for you.
 Created by Md. Hafijur Rahman.
 
-## Release in two commands
+## Release
 
 ```bash
-./scripts/set-font-token.sh   # once: asks for the font repository's read-only token (hidden), keeps it scrambled
-                              # in ~/.config/craft-apps/font-token.sealed (outside the repository); every build uses it
 ./scripts/release.sh 1.1      # version, tag, Linux .deb and Windows installers, all built on GitHub
 ```
+
+### The font source (Microsoft fonts)
+
+Apps can fetch missing fonts from a **private** repository of the owner's own Windows fonts. Those fonts are
+Microsoft's and protected by copyright: they are not in this repository, not in any release, and never will be.
+Public builds carry no access to them. The apps ask every user to accept a warning (use on your own
+responsibility) before the source is ever used. `./scripts/set-font-token.sh` stores the owner's read-only
+token outside the repository, for builds the owner makes for themselves.
