@@ -203,6 +203,7 @@ impl SuiteApp {
                             ui.end_row();
                             ui.label("All fonts");
                             ui.vertical(|ui| {
+                                ui.checkbox(&mut self.settings.font_source_install_all, "Install every font from the source when an app first starts");
                                 let token = self.ai.keys.get(crate::fontsrc::KEY_NAME).map(str::to_string).or_else(crate::fontsrc::built_in_token).unwrap_or_default();
                                 let src = crate::fontsrc::Source::new(&self.settings.font_source, &token);
                                 let (running, done, total, result) = {

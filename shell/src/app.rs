@@ -94,6 +94,8 @@ pub struct SuiteApp {
     /// Settings › Font source: "Install all" progress and the token being typed.
     pub(crate) font_progress: std::sync::Arc<std::sync::Mutex<crate::fontsrc::Progress>>,
     pub(crate) font_token_edit: String,
+    font_all_started: bool,
+    font_all_tried: bool,
     #[cfg(feature = "ai")]
     pub ai: crate::ai::Ai,
     pub title_sent: String,
@@ -187,6 +189,8 @@ impl SuiteApp {
             fontbar: Default::default(),
             font_progress: Default::default(),
             font_token_edit: String::new(),
+            font_all_started: false,
+            font_all_tried: false,
             #[cfg(feature = "ai")]
             ai: crate::ai::Ai::new(),
             title_sent: String::new(),
@@ -621,6 +625,36 @@ impl SuiteApp {
         }
         #[cfg(feature = "ai")]
         crate::ai::follow_file(self);
+        #[cfg(feature = "ai")]
+        self.font_source_tick();
+    }
+
+    /// First start with a font source and its token: copy every font of it into the user's font
+    /// folder (shared by all the apps), once. Another app finishing it sets `font_source_all_done`.
+    #[cfg(feature = "ai")]
+    fn font_source_tick(&mut self) {
+        self.ai.keys.ensure_started();
+        // A finished run: remember it so no app does it again, and the font bar looks again.
+        let finished = {
+            let p = self.font_progress.lock().unwrap_or_else(|e| e.into_inner());
+            (!p.running && self.font_all_started).then(|| p.result.clone()).flatten()
+        };
+        if let Some((_, ok)) = finished {
+            self.font_all_started = false;
+            if ok {
+                self.settings.font_source_all_done = true;
+            }
+            return;
+        }
+        if !self.settings.font_source_install_all || self.settings.font_source_all_done || self.font_all_started || self.font_all_tried {
+            return;
+        }
+        let token = self.ai.keys.get(crate::fontsrc::KEY_NAME).map(str::to_string).or_else(crate::fontsrc::built_in_token).unwrap_or_default();
+        if let Some(src) = crate::fontsrc::Source::new(&self.settings.font_source, &token) {
+            self.font_all_started = true;
+            self.font_all_tried = true;
+            crate::fontsrc::start_install_all(src, self.font_progress.clone());
+        }
     }
 
     fn show_prompt(&mut self, ctx: &egui::Context) {
