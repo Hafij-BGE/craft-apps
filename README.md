@@ -28,3 +28,10 @@ packaging/build-deb.sh word       # one app
 
 Install `craft-apps-fonts` first (the apps depend on it); App Hub does it for you.
 Created by Md. Hafijur Rahman.
+
+## Release in two commands
+
+```bash
+./scripts/set-font-token.sh   # once: the font repository's read-only token goes into the build
+./scripts/release.sh 1.1      # version, tag, Linux .deb and Windows installers, all built on GitHub
+```
