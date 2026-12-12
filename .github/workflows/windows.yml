@@ -41,7 +41,7 @@ jobs:
         run: |
           if [ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then choco install innosetup -y --no-progress; fi
       - name: Build the installer and zip
-        run: packaging/build-windows.sh ${{ matrix.app }}
+        run: bash packaging/build-windows.sh ${{ matrix.app }}
       - name: Smoke test
         run: |
           ls -la dist

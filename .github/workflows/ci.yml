@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Every fix in docs/FIXES.md is in place
-        run: scripts/check-fixes.sh
+        run: bash scripts/check-fixes.sh
 
   deb:
     needs: fixes
@@ -65,7 +65,7 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" PKG_CONFIG_PATH=/usr/lib/x86_64-linux-gnu/pkgconfig
-          packaging/build-deb.sh ${{ matrix.app }} ${{ matrix.app == 'word' && 'fonts' || '' }}
+          bash packaging/build-deb.sh ${{ matrix.app }} ${{ matrix.app == 'word' && 'fonts' || '' }}
       - name: Smoke test
         run: |
           apt-get install -y ./dist/craft-apps-fonts_*.deb ./dist/craft-${{ matrix.app }}_*.deb 2>/dev/null || apt-get install -y ./dist/craft-${{ matrix.app }}_*.deb
