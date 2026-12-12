@@ -8,6 +8,10 @@ cd "$(dirname "$0")/.."
 FILE="${CRAFT_FONT_TOKEN_FILE:-$HOME/.config/craft-apps/font-token.sealed}"
 mkdir -p "$(dirname "$FILE")"
 umask 077
-python3 scripts/seal-font-token.py > "$FILE"
+IFS= read -rsp "Read-only token (paste it, nothing shows, then Enter): " token
+echo
+[ -n "$token" ] || { echo "No token entered."; rm -f "$FILE"; exit 1; }
+printf '%s' "$token" | python3 scripts/seal-font-token.py > "$FILE"
+unset token
 chmod 600 "$FILE"
 echo "Saved to $FILE. The next build carries the font token."

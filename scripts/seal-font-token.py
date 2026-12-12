@@ -11,7 +11,9 @@ font repository alone, and revoke it if it leaks. The token itself is never stor
 import getpass
 
 SCRAMBLE = b"craft-apps/font-source/v1"
-token = getpass.getpass("Read-only token: ").strip().encode()
+import sys
+# From a pipe (scripts/set-font-token.sh reads it with the shell's own hidden prompt) or, in a bare terminal, typed hidden.
+token = (sys.stdin.read() if not sys.stdin.isatty() else getpass.getpass("Read-only token: ")).strip().encode()
 if not token:
     raise SystemExit("no token")
 print("".join("%02x" % (b ^ SCRAMBLE[i % len(SCRAMBLE)] ^ ((i * 31) & 0xFF)) for i, b in enumerate(token)))
