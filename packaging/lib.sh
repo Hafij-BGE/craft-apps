@@ -1,12 +1,9 @@
 # Shared by build-deb.sh and build-windows.sh: the version, and what each upstream
 # app is built from. Sourced with ROOT set to the repository.
 
-# ---- version: VERSION + the commit's time (UTC, to the minute), so a newer commit sorts higher
-# however it reached the branch (a squash merge leaves few commits, so a commit count could go
-# down). "r" first: older builds were "+r<count>", and dpkg sorts "+r..." above a bare "+2026...".
+# ---- version: VERSION is the release number ("1.0", "1.1", ...); change it for each release.
 BASE="$(tr -d ' \n\r' <"$ROOT/VERSION")"
-STAMP="$(TZ=UTC git -C "$ROOT" log -1 --format=%cd --date=format-local:%Y%m%d%H%M 2>/dev/null || date -u +%Y%m%d%H%M)"
-VERSION="${CRAFT_APPS_VERSION:-$BASE+r$STAMP}"
+VERSION="${CRAFT_APPS_VERSION:-$BASE}"
 
 # The upstream commit each app was last merged from (git subtree records it).
 upstream_commit() {

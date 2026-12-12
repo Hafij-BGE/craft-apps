@@ -69,7 +69,7 @@ deckcraft-engine = { path = "../../upstream/deckcraft/crates/engine" }
 deckcraft-ui-egui = { path = "../../upstream/deckcraft/crates/ui-egui" }
 deckcraft-media = { path = "../../upstream/deckcraft/crates/media" }
 deckcraft-fonts = { path = "../../upstream/deckcraft/crates/fonts" }
-craft = { git = "https://github.com/storytold/craft-libs", rev = "@CL@", version = "0.1.0", default-features = false, features = ["ui", "ui-app", "dialogs", "print", "settings", "window", "platform-appearance", "platform-clipboard-system"] }
+craft = { git = "https://github.com/storytold/craft-libs", rev = "@CL@", version = "1.0.0", default-features = false, features = ["ui", "ui-app", "dialogs", "print", "settings", "window", "platform-appearance", "platform-clipboard-system"] }
 cpal = "0.16"
 '''),
  "excel": dict(up="gridcraft", feat="sheet", bin="craft-excel", title="Excel", deps='''
@@ -94,7 +94,7 @@ for app, c in APPS.items():
     rev = craft_rev(c["up"])
     head = f'''[package]
 name = "{c["bin"]}"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
