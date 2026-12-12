@@ -69,8 +69,8 @@ deckcraft-engine = { path = "../../upstream/deckcraft/crates/engine" }
 deckcraft-ui-egui = { path = "../../upstream/deckcraft/crates/ui-egui" }
 deckcraft-media = { path = "../../upstream/deckcraft/crates/media" }
 deckcraft-fonts = { path = "../../upstream/deckcraft/crates/fonts" }
-craft = { git = "https://github.com/storytold/craft-libs", rev = "@CL@", version = "1.0.0", default-features = false, features = ["ui", "ui-app", "dialogs", "print", "settings", "window", "platform-appearance", "platform-clipboard-system"] }
-cpal = "0.16"
+craft = { git = "https://github.com/storytold/craft-libs", rev = "@CL@", version = "=0.1.0", default-features = false, features = ["ui", "ui-app", "dialogs", "print", "settings", "window", "platform-appearance", "platform-clipboard-system"] }
+cpal = { git = "https://github.com/storytold/cpal", rev = "ec472292dccc9969d9dfe407adc605b5e61f1e04", features = ["pulseaudio"] }
 '''),
  "excel": dict(up="gridcraft", feat="sheet", bin="craft-excel", title="Excel", deps='''
 gridcraft-engine = { path = "../../upstream/gridcraft/crates/engine" }

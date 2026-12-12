@@ -1,4 +1,3 @@
-use super::PartKind;
 use super::cover_pages::{CoverText, cover_blocks};
 use super::header_footer::shown_or_create_hf_part;
 use super::hf_designs::{PAGE_NUMBER_STYLES, push_page_number};
@@ -532,7 +531,7 @@ pub(super) fn cover_page(s: &mut Session, v: &Value) -> CmdResult {
     };
     let design = p::str(v, "design").unwrap_or("studio");
     let blocks = cover_blocks(design, &cover)?.ok_or_else(|| CmdError::Params(format!("unknown cover page design {design:?}")))?;
-    let frag = wordcraft_doc::edit::Fragment { blocks, ..Default::default() };
+    let frag = wordcraft_doc::edit::Fragment::new(blocks, Default::default(), Default::default());
     let start = s.doc.start_of(StoryRef::Body);
     let at = s.doc.split_paragraph(&start)?;
     let _ = at;

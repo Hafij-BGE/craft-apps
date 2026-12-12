@@ -221,7 +221,7 @@ impl Session {
     /// A built-in blank document on the region's paper: Letter in the US and other Letter
     /// regions, A4 elsewhere (#838). Margins stay 2.54 cm (1") all round. New documents come
     /// from [`Session::normal_document`], which starts here and applies the Normal template.
-    pub(crate) fn blank_document(&self) -> Document {
+    pub fn blank_document(&self) -> Document {
         blank_document(&self.region())
     }
 
@@ -366,7 +366,7 @@ impl Session {
 }
 
 /// A new blank document on `region`'s paper (see [`Session::blank_document`]).
-pub(crate) fn blank_document(region: &wordcraft_geom::Region) -> Document {
+pub fn blank_document(region: &wordcraft_geom::Region) -> Document {
     let mut d = Document::new();
     let (_, w, h) = region.paper();
     d.last_section.page_w = w;

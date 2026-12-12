@@ -80,7 +80,7 @@ fn blocks(s: &Session, name: &str) -> Option<Vec<Block>> {
 pub(super) fn building_block(s: &mut Session, v: &Value) -> CmdResult {
     let name = p::req_str(v, "name")?;
     let blocks = blocks(s, name).ok_or_else(|| CmdError::Params(format!("no built-in building block `{name}`")))?;
-    let frag = wordcraft_doc::edit::Fragment { blocks, ..Default::default() };
+    let frag = wordcraft_doc::edit::Fragment::new(blocks, Default::default(), Default::default());
     let at = delete_selection(s)?;
     let end = s.doc.insert_fragment(&at, &frag)?;
     s.sel = Selection::caret(end);

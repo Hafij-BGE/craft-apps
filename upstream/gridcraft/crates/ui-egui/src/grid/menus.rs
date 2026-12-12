@@ -128,6 +128,7 @@ pub fn suite_cell_items(app: &mut SheetApp) -> Vec<(&'static str, &'static str)>
     let mut items: Vec<(&'static str, &'static str)> = vec![
         ("Cut", "edit.cut"),
         ("Copy", "edit.copy"),
+        ("Copy as Markdown Table", "edit.copyMarkdown"),
         ("Paste", "edit.paste"),
         ("Paste Special…", "ui:pasteSpecial"),
         ("Paste Data…", "ui:pasteData"),
@@ -205,7 +206,7 @@ pub fn suite_cell_pick(app: &mut SheetApp, ctx: &egui::Context, id: &str) {
                 app.run_or_alert("data.filterBy", params);
             }
         }
-        "edit.copy" | "edit.cut" => {
+        "edit.copy" | "edit.cut" | "edit.copyMarkdown" => {
             app.copy_to_clipboard(ctx, id);
         }
         "edit.paste" => app.paste_from_clipboard(),
@@ -587,7 +588,7 @@ pub(super) fn header_menu(app: &mut SheetApp, ui: &mut egui::Ui, was_open: bool)
                         "ui:rowHeight" => app.open_dialog("rowHeight", json!({})),
                         "ui:formatCells" => app.open_dialog("formatCells", json!({})),
                         "ui:columnWidth" => app.open_dialog("columnWidth", json!({})),
-                        "edit.copy" | "edit.cut" => {
+                        "edit.copy" | "edit.cut" | "edit.copyMarkdown" => {
                             app.copy_to_clipboard(ui.ctx(), id);
                         }
                         "edit.paste" => app.paste_from_clipboard(),
