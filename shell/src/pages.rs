@@ -49,8 +49,30 @@ impl SuiteApp {
         let dark = crate::tabbar::is_dark(self, ctx);
         let pal = crate::tabbar::palette(dark);
         let mut open = true;
-        egui::Window::new("Settings").open(&mut open).collapsible(false).default_size([640.0, 620.0]).show(ctx, |ui| {
+        egui::Window::new("Office settings").open(&mut open).collapsible(false).default_size([640.0, 620.0]).show(ctx, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
+                card(
+                    ui,
+                    &pal,
+                    "Shared by Word, PowerPoint and Excel",
+                    "Change a setting here once: the other two apps follow within a second. No other install is needed.",
+                    |ui| {
+                        let path = crate::settings::shared_path().map(|p| p.display().to_string()).unwrap_or_else(|| "(no settings folder found)".into());
+                        ui.label(RichText::new("What is shared").strong());
+                        ui.label("Window, document tabs, interface font and size, theme, your name and initials, AutoSave, spelling language, fonts, and Ask AI (provider, model and keys).");
+                        ui.add_space(6.0);
+                        ui.label(RichText::new("What stays with each app").strong());
+                        ui.label("The recent files and the tabs open when the app last closed.");
+                        ui.add_space(6.0);
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new("Saved in").weak());
+                            ui.label(RichText::new(&path).monospace().size(12.0));
+                            if ui.small_button("Copy path").clicked() {
+                                ui.ctx().copy_text(path.clone());
+                            }
+                        });
+                    },
+                );
                 card(ui, &pal, "Window", "", |ui| {
                     grid(ui, "window", |ui| {
                         let s = &mut self.settings;

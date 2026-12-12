@@ -532,7 +532,7 @@ fn legacy_path() -> Option<std::path::PathBuf> {
 }
 
 /// The office settings, one file for every app (Word, PowerPoint, Excel): change one, all follow.
-fn shared_path() -> Option<std::path::PathBuf> {
+pub(crate) fn shared_path() -> Option<std::path::PathBuf> {
     if no_prefs() {
         return None;
     }
