@@ -73,6 +73,10 @@ pub enum CloseCheck {
 }
 
 impl Doc {
+    pub fn is_word(&self) -> bool {
+        self.kind() == Kind::Word
+    }
+
     /// A new, blank document, presentation or workbook.
     pub fn new_blank(kind: Kind, ctx: &egui::Context) -> Option<Doc> {
         let doc = match kind {
@@ -734,6 +738,7 @@ pub fn init_once() {
         return;
     }
     // Fonts the user added in WordCraft (#582) live in `fonts` in its settings folder.
+    #[cfg(feature = "word")]
     if let Some(dir) = wordcraft_control_key::settings_dir().map(|d| d.join("fonts")) {
         let (loaded, skipped) = wordcraft_fonts::FontDb::global().load_user_fonts(&dir);
         if !loaded.is_empty() || !skipped.is_empty() {

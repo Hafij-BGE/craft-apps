@@ -227,7 +227,7 @@ pub fn float_bar(app: &mut SuiteApp, ctx: &egui::Context) {
             send_selection_with(app, ctx, *task);
         }
     }
-    let word = matches!(app.tabs.iter().find(|t| t.id == app.active).map(|t| &t.content), Some(Content::Doc(crate::hosts::Doc::Word(_))));
+    let word = matches!(app.tabs.iter().find(|t| t.id == app.active).map(|t| &t.content), Some(Content::Doc(d)) if d.is_word());
     if word || !app.ai.config.enabled || !app.ai.config.float_bar || app.presenting() {
         app.ai.float = None;
         return;

@@ -8,6 +8,7 @@
 
 use egui::{Color32, CornerRadius, Key, Pos2, Rect, Sense, Shadow, Stroke, StrokeKind, Ui, pos2, vec2};
 use serde_json::{Value, json};
+#[cfg(feature = "word")]
 use wordcraft_ui_egui::WordApp;
 
 /// The Ask AI pick the menu leaves for the suite (an index into the AI rows; `READ` reads aloud).
@@ -46,6 +47,7 @@ pub struct WordMenus {
     font_query: String,
     size_text: String,
     /// `mini_dismissed` as it was before the pass hid WordCraft's own toolbar.
+#[cfg(feature = "word")]
     saved: Option<Option<wordcraft_engine::Selection>>,
     /// Keys taken from the page for the open menu, this pass.
     keys: Vec<Key>,
@@ -149,6 +151,7 @@ fn cmd(ctx: &egui::Context, label: &str, id: &'static str, params: Value, icon: 
 /// Read aloud on or off, from Word's title bar button.
 pub const READ_TOGGLE: usize = 98;
 
+#[cfg(feature = "word")]
 pub fn before(m: &mut WordMenus, app: &mut WordApp, ctx: &egui::Context) {
     m.saved = Some(app.canvas.mini_dismissed.replace(app.session.sel.clone()));
     // Read aloud after AutoSave in the title bar (Linux, where the suite reads with Piper).
@@ -175,6 +178,7 @@ pub fn take_keys(m: &mut WordMenus, raw: &mut egui::RawInput) {
     });
 }
 
+#[cfg(feature = "word")]
 /// After the Word tab's pass: gives back what `before` hid, takes over a menu WordCraft opened,
 /// and draws the suite's menu and toolbar.
 pub fn after(m: &mut WordMenus, app: &mut WordApp, ctx: &egui::Context) {
@@ -208,6 +212,7 @@ pub fn after(m: &mut WordMenus, app: &mut WordApp, ctx: &egui::Context) {
 
 // ───────────────────────────── the menu ─────────────────────────────
 
+#[cfg(feature = "word")]
 fn rows(app: &WordApp, ctx: &egui::Context) -> Vec<Row> {
     let mut out = Vec::new();
     let s = &app.session;
@@ -355,6 +360,7 @@ fn ai_rows(ctx: &egui::Context, out: &mut Vec<Row>) {
 
 const AI_ICONS: [Ic; 5] = [Ic::Sparkle, Ic::Explain, Ic::Summary, Ic::Improve, Ic::Translate];
 
+#[cfg(feature = "word")]
 /// Wrap Text's styles, and Move with Text / Fix Position on Page, with the object's own marked.
 fn wrap_rows(app: &WordApp, ctx: &egui::Context) -> Vec<Row> {
     use wordcraft_engine::cmd::objects::{moves_with_text, selected};
@@ -380,6 +386,7 @@ fn wrap_rows(app: &WordApp, ctx: &egui::Context) -> Vec<Row> {
     out
 }
 
+#[cfg(feature = "word")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TablePick {
     Cell,
@@ -389,6 +396,7 @@ enum TablePick {
     Table,
 }
 
+#[cfg(feature = "word")]
 fn table_pick(s: &wordcraft_engine::Session) -> TablePick {
     if let Some(r) = s.cell_range()
         && let Some(t) = s.doc.table(r.story, &r.table)
@@ -544,6 +552,7 @@ fn show_list(m: &mut WordMenus, list: &[Row], ctx: &egui::Context) -> Option<Opt
     None
 }
 
+#[cfg(feature = "word")]
 fn show_menu(m: &mut WordMenus, app: &mut WordApp, ctx: &egui::Context) {
     let list = rows(app, ctx);
     match show_list(m, &list, ctx) {
@@ -555,6 +564,7 @@ fn show_menu(m: &mut WordMenus, app: &mut WordApp, ctx: &egui::Context) {
     }
 }
 
+#[cfg(feature = "word")]
 fn run(app: &mut WordApp, ctx: &egui::Context, act: Act) {
     match act {
         Act::None => {}
@@ -919,6 +929,7 @@ impl Ic {
 
 const BTN: f32 = 28.0;
 
+#[cfg(feature = "word")]
 fn show_toolbar(m: &mut WordMenus, app: &mut WordApp, ctx: &egui::Context) {
     let shown = app.ui.mini_toolbar && wordcraft_ui_egui::mini_toolbar::visible(app);
     let Some(anchor) = app.canvas.mini_anchor.filter(|_| shown) else {
@@ -1218,6 +1229,7 @@ fn glyph(p: &egui::Painter, c: Pos2, g: Glyph, l: &Look, on: bool, fade: f32) {
     }
 }
 
+#[cfg(feature = "word")]
 /// The toolbar's open list: its rectangle, and the command a pick makes.
 fn show_pop(m: &mut WordMenus, app: &WordApp, ctx: &egui::Context, l: &Look, pop: Pop, at: Rect) -> (Rect, Option<(&'static str, Value)>) {
     let mut picked = None;

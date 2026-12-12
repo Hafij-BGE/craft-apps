@@ -76,6 +76,7 @@ cpal = "0.16"
 gridcraft-engine = { path = "../../upstream/gridcraft/crates/engine" }
 gridcraft-ui-egui = { path = "../../upstream/gridcraft/crates/ui-egui" }
 deckcraft-fonts = { path = "../../upstream/deckcraft/crates/fonts" }
+craft = { git = "https://github.com/storytold/craft-libs", rev = "@CL@", version = "=0.1.0", default-features = false, features = ["ui", "ui-app", "dialogs", "print", "settings", "window", "keymap", "platform-appearance", "platform-clipboard-system"] }
 craft-print = { git = "https://github.com/storytold/craft-libs", rev = "@CL@", features = ["ui"] }
 '''),
 }
