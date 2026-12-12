@@ -41,7 +41,7 @@ use text_effects::{case, text_outline, text_shadow, text_warp};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!(noundo "font.add", "Add Font", [], None, "{data: base64 TTF/OTF/TTC} → {faces} added for this session", always, font_add),
+        cmd!(noundo "font.add", "Add Font", [], None, "{data: base64 TTF/OTF/TTC} → {faces} added for this session; or {windows: true} (fonts of a Windows installation on this PC: a dual-boot partition's Windows/Fonts and Microsoft 365 cloud fonts such as Aptos) or {folder: path}, with families?: [name] (default for windows: the presentation's missing fonts; all: true for every font) → {added, alreadyAvailable, notFound, errors, to}: installed on this computer (copied to the user font folder)", always, font_add),
         cmd!(noundo "font.rescan", "Rescan Installed Fonts", ["Home", "Font"], None, "{} → {faces, families} (fonts installed since start-up)", always, font_rescan),
         cmd!("format.bold", "Bold", ["Home", "Font"], Some("Cmd+B"), "{on?: bool}", has_text_or_shapes, bold),
         cmd!("format.italic", "Italic", ["Home", "Font"], Some("Cmd+I"), "{on?: bool}", has_text_or_shapes, italic),

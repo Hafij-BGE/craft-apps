@@ -68,6 +68,9 @@ pub static UI_COMMANDS: &[UiCommand] = &[
     UiCommand { id: "app.openDialog", label: "Open…", params: "{purpose?}" },
     UiCommand { id: "app.forgetRecent", label: "Remove from Recent", params: "{path} → {recent: [paths]}" },
     UiCommand { id: "app.insertPictureDialog", label: "Picture from File…", params: "{}" },
+    // Craft Suite: the shared craft-gallery Stock Images / Online Pictures window.
+    UiCommand { id: "app.stockImages", label: "Stock Images…", params: "{tab?: images|icons}" },
+    UiCommand { id: "app.onlinePictures", label: "Online Pictures…", params: "{}" },
     UiCommand { id: "app.smartArtPictureDialog", label: "Insert Picture in Diagram…", params: "{id?, index}" },
     UiCommand { id: "app.changePictureDialog", label: "Change Picture…", params: "{}" },
     UiCommand { id: "app.insertAudioDialog", label: "Audio from File…", params: "{}" },

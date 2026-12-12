@@ -96,9 +96,50 @@ const TITLE_FIT_GAP: f32 = 16.0;
 /// AutoSave and the Quick Access Toolbar, at the start of the bar; returns the rect they took.
 fn leading(app: &mut WordApp, ui: &mut Ui) -> Option<egui::Rect> {
     let switch = autosave(app, ui);
+    // Craft Suite: Read aloud, right after AutoSave.
+    let switch = if app.read_aloud_button { switch.union(read_aloud(app, ui)) } else { switch };
     // Hidden (#1945): neither the buttons nor the … menu; the title centres as before.
     let toolbar = if app.ui.quick_access_toolbar { quick_access(app, ui) } else { None };
     super::union([Some(switch), toolbar].into_iter().flatten())
+}
+
+/// Craft Suite: the Read aloud button (a speaker) after the AutoSave switch. A click asks the host to read the
+/// selection aloud, or to stop reading. Returns the rect it took.
+fn read_aloud(app: &mut WordApp, ui: &mut Ui) -> egui::Rect {
+    let h = ui.available_height();
+    let out = ui.allocate_ui_with_layout(egui::vec2(30.0, h), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.add_space(4.0);
+        let (r, resp) = ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::click());
+        let v = ui.visuals();
+        if resp.hovered() {
+            ui.painter().rect_filled(r, 6.0, v.widgets.hovered.weak_bg_fill);
+        }
+        let c = r.center() + egui::vec2(-2.0, 0.0);
+        let ink = egui::Color32::from_rgb(0x8b, 0x5c, 0xf6);
+        let body = vec![
+            c + egui::vec2(-6.0, -2.5),
+            c + egui::vec2(-3.0, -2.5),
+            c + egui::vec2(1.0, -6.0),
+            c + egui::vec2(1.0, 6.0),
+            c + egui::vec2(-3.0, 2.5),
+            c + egui::vec2(-6.0, 2.5),
+        ];
+        ui.painter().add(egui::Shape::convex_polygon(body, ink, egui::Stroke::NONE));
+        let s = egui::Stroke::new(1.5, ink);
+        for (rad, n) in [(4.0_f32, 6), (7.5, 8)] {
+            let pts: Vec<egui::Pos2> = (0..=n)
+                .map(|i| {
+                    let a = -0.8 + 1.6 * i as f32 / n as f32;
+                    c + egui::vec2(2.0 + rad * a.cos(), rad * a.sin())
+                })
+                .collect();
+            ui.painter().add(egui::Shape::line(pts, s));
+        }
+        if resp.on_hover_text(tl!("Read aloud (Ctrl+Shift+U)").to_string()).clicked() {
+            app.read_aloud_asked = true;
+        }
+    });
+    out.response.rect
 }
 
 /// The AutoSave switch: off and with the reason as its tooltip when AutoSave can't cover the document (#196,
@@ -111,13 +152,20 @@ fn autosave(app: &mut WordApp, ui: &mut Ui) -> egui::Rect {
     // The small switch, as the old title bar drew it.
     // The label is muted while AutoSave is off (#7681); craft keeps the full ink where muted would fall below text contrast.
     let ink = if on { AfterInk::Normal } else { AfterInk::Muted };
-    let out = with_env(
-        ui,
-        |o| {
-            o.values.set(ink);
-        },
-        |ui| Switch::new(Bind::given(on)).label(tl!("AutoSave").to_string()).size(ControlSize::Sm).tooltip(TooltipSpec::new(tip)).show(ui),
-    );
+    // Craft Suite: centred in the bar's height like the Quick Access buttons beside it; the suite's taller top row
+    // (38 points) showed the switch stuck to the top edge.
+    let row = ui.available_size();
+    let out = ui
+        .allocate_ui_with_layout(row, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            with_env(
+                ui,
+                |o| {
+                    o.values.set(ink);
+                },
+                |ui| Switch::new(Bind::given(on)).label(tl!("AutoSave").to_string()).size(ControlSize::Sm).tooltip(TooltipSpec::new(tip)).show(ui),
+            )
+        })
+        .inner;
     if out.response.clicked() {
         match block {
             None => {
@@ -307,5 +355,11 @@ fn trailing(app: &mut WordApp, ui: &mut Ui, step: usize) -> Option<egui::Rect> {
         let _ = app.run("ui.backstage", json!({"value": true, "page": "options", "pane": "general"}));
     }
     rects.push(out.response.rect);
+    // A host that embeds the app keeps room at the bar's end for its own window buttons
+    // ([`WordApp::title_bar_end`], the suite's in-app window buttons): an empty stretch after the account, so no
+    // control sits under them.
+    if app.title_bar_end > 0.0 {
+        ui.add_space(app.title_bar_end);
+    }
     super::union(rects)
 }

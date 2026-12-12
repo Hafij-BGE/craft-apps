@@ -234,6 +234,24 @@ pub struct Notice {
     pub action: Option<(String, String)>,
 }
 
+/// The notice action that installs the workbook's missing fonts ([`SheetApp::install_fonts`]).
+pub const INSTALL_FONTS: &str = "\u{1}fonts.install";
+
+/// The notice for fonts a workbook uses that aren't installed, or `None` when all are.
+pub fn missing_fonts_text(fonts: &[String]) -> Option<String> {
+    let names = match fonts {
+        [] => return None,
+        [a] => a.clone(),
+        [a, b] => format!("{a} and {b}"),
+        [a, b, c] => format!("{a}, {b} and {c}"),
+        [a, b, c, rest @ ..] => format!("{a}, {b}, {c} and {} more", rest.len()),
+    };
+    let (it, them) = if fonts.len() == 1 { ("isn't", "it") } else { ("aren't", "them") };
+    Some(format!(
+        "{names} {it} installed on this computer. Cells that use {them} are shown in a similar font, so widths and printed pages may differ from Excel."
+    ))
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Perf {
     pub frame_ms: f64,
@@ -253,6 +271,8 @@ pub struct SheetApp {
     pub editor: Option<editor::EditState>,
     pub text_box_editor: Option<text_box::EditState>,
     pub dialog: Option<dialogs::Dialog>,
+    /// Stock Images and Online Pictures (the suite's shared picture and icon library).
+    pub stock: Box<craft_gallery::stock::StockDialog>,
     /// The File tab's Backstage view, when open (UI-only; replaces the ribbon, grid and tabs).
     pub backstage: Option<backstage::Backstage>,
     pub message: Option<(String, String)>,
@@ -286,6 +306,8 @@ pub struct SheetApp {
     /// The open workbooks' (uid, revision), folded, that `fonts_bound` was computed for, so the
     /// style tables are walked only when a workbook changes.
     fonts_seen: (u64, u64),
+    /// Workbooks (by uid) whose missing fonts have been mentioned in the notice bar.
+    pub fonts_noted: std::collections::HashSet<u64>,
     /// Set while a font-set change is pending activation: skip this frame's paint, like the
     /// startup `fonts_ready` gate (egui applies new definitions at the next pass).
     fonts_rebind: bool,

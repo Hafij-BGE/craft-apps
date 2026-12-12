@@ -163,8 +163,9 @@ impl Glyph for FreeformGlyph {
     }
 }
 
+// Craft Suite: the suite's catalog adds the extra connectors (`suite_presets`).
 static PRESET_GLYPHS: LazyLock<Vec<PresetGlyph>> =
-    LazyLock::new(|| deckcraft_geom::preset::CATALOG.iter().map(|preset| PresetGlyph { name: preset.name }).collect());
+    LazyLock::new(|| deckcraft_engine::suite_presets::catalog().map(|preset| PresetGlyph { name: preset.name }).collect());
 static FREEFORM_GLYPHS: LazyLock<Vec<FreeformGlyph>> =
     LazyLock::new(|| deckcraft_engine::tools::FREEFORM_TOOLS.iter().map(|(name, _)| FreeformGlyph { name }).collect());
 
@@ -174,7 +175,7 @@ pub fn shapes_gallery(ui: &mut Ui, cx: &mut BodyCx<'_>) -> Option<&'static str> 
     let mut groups = Vec::new();
     for cat in deckcraft_geom::preset::Category::ALL {
         let start = tiles.len();
-        for (preset, glyph) in deckcraft_geom::preset::CATALOG.iter().zip(PRESET_GLYPHS.iter()).filter(|(preset, _)| preset.category == cat) {
+        for (preset, glyph) in deckcraft_engine::suite_presets::catalog().zip(PRESET_GLYPHS.iter()).filter(|(preset, _)| preset.category == cat) {
             tiles.push((preset.name, preset.label, IconSpec::glyph(glyph)));
         }
         if cat == deckcraft_geom::preset::Category::Lines {

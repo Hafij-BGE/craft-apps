@@ -56,6 +56,9 @@ craft-drawingml = { git = "https://github.com/storytold/craft-libs", rev = "8fa4
 craft-mcp-server = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "=0.1.0" }
 craft-nightly = { git = "https://github.com/storytold/craft-libs", rev = "1f6c3a21f85ed96f8fd4ddd5a959d4e1edbedb24", version = "0.1.0" }
 
+# Icons and stock pictures shared by the suite apps (Insert ▸ Icons / Stock Images).
+craft-gallery = { path = "../../crates/gallery" }
+
 # foundation
 thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }

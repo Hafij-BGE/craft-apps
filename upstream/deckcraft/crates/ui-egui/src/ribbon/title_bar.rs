@@ -17,6 +17,8 @@ pub fn title_bar(app: &mut SlideApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
     let title = if dirty { Title::unsaved(text).mark(UnsavedMark::Edited) } else { Title::new(text) };
     let dark = app.ui.brightness == crate::state::Brightness::Dark;
     let mut switch_appearance = false;
+    // Craft Suite: room a host keeps at the end of the bar for its own window buttons.
+    let end_room = app.title_bar_end;
     // The bar under the OS frame still carries the document's title, centred.
     TitleBar::new().title_when_native().show_titled(
         ui,
@@ -33,6 +35,9 @@ pub fn title_bar(app: &mut SlideApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
                 .show(ui);
             Button::command(CommandRef::new("show.fromCurrent")).label(tl!("  Present  ").trim()).variant(Variant::PRIMARY).show(ui);
             IconButton::command(Icon::Search.id(), "app.palette").label(tl!("Search commands")).show(ui);
+            if end_room > 0.0 {
+                ui.add_space(end_room);
+            }
         },
     );
     if switch_appearance {

@@ -44,6 +44,9 @@ deckcraft-mcp = { path = "crates/mcp" }
 deckcraft-ui-egui = { path = "crates/ui-egui" }
 deckcraft-media = { path = "crates/media" }
 
+# Icons and stock pictures shared by the suite apps (Insert ▸ Icons / Stock Images).
+craft-gallery = { path = "../../crates/gallery" }
+
 # foundation
 kurbo = { version = "0.13", features = ["serde"] }
 thiserror = "2"

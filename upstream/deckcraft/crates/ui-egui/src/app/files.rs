@@ -422,6 +422,22 @@ impl SlideApp {
         self.pick_and_run(purpose, cmd, json!({}));
     }
 
+    /// Craft Suite: insert what the Stock Images window handed back: a picture (with its credit as
+    /// alt text) or a gallery icon as an editable shape.
+    pub(crate) fn insert_stock(&mut self, pick: craft_gallery::stock::Pick) {
+        let _ = match pick {
+            craft_gallery::stock::Pick::Icon(icon) => self.run("insert.icon", json!({"name": icon.id, "source": "gallery"})),
+            craft_gallery::stock::Pick::Picture(c) => self.run(
+                "insert.picture",
+                json!({
+                    "name": format!("{}.{}", c.name, c.ext),
+                    "data": deckcraft_engine::cmd::base64_encode(&c.bytes),
+                    "alt": c.alt,
+                }),
+            ),
+        };
+    }
+
     /// Pick a file for a registered command, retaining its parameters and shape targets.
     pub(crate) fn pick_and_run(&mut self, purpose: &str, command: &str, params: Value) {
         let mut params = if params.is_object() { params } else { json!({}) };
@@ -535,7 +551,8 @@ impl SlideApp {
                 UiRequest::Message { text } => self.set_status(text),
                 UiRequest::PickFile { purpose } => {
                     if purpose == "saveAs" {
-                        self.save_as_dialog("deckcraft");
+                        // Craft Suite: the host's default format for new files.
+                        self.save_as_dialog(self.new_file_format);
                     }
                 }
                 UiRequest::Media { action, shape, ms } => {
@@ -832,6 +849,7 @@ impl SlideApp {
         let mut own = d.path.clone();
         let title = d.title();
         let (name, format, refused) = save_target(own.as_deref(), &title);
+        let untitled = own.is_none();
         if let Some(original) = refused {
             // A file DeckCraft can't write (.pptm, a legacy .slidecraft …) is never written in
             // place: Save asks for a new file instead, as an untitled document's Save does.
@@ -839,6 +857,14 @@ impl SlideApp {
             self.set_status(format!("DeckCraft can't save {original} in its file type; choose a name to save a copy as .{ext}"));
             own = None;
         }
+        // Craft Suite: a new file is saved in the host's default format (`new_file_format`).
+        let (name, format) = if untitled {
+            let name = format!("{title}.{}", self.new_file_format);
+            let format = format_for_path(&name);
+            (name, format)
+        } else {
+            (name, format)
+        };
         let bytes = match save_bytes(&snapshot, format) {
             Ok(bytes) => bytes,
             Err(e) => {

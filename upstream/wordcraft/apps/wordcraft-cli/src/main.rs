@@ -539,6 +539,11 @@ fn run_convert(rest: &[String], open: impl Fn(&str, Option<&str>) -> Result<Sess
         return Err(if strict { refusal(&mut s, e, markup, to_png.then_some(1)) } else { engine_error(e) });
     }
     eprintln!("wrote {o}");
+    // Say so when the document's fonts aren't installed: the pages are drawn with
+    // substitutes, so they can break differently from Word's.
+    if let Some(n) = wordcraft_engine::cmd::font::missing_fonts_notice(&mut s) {
+        eprintln!("warning: {n}");
+    }
     Ok(())
 }
 

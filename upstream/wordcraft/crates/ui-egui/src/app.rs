@@ -53,6 +53,7 @@ impl WordApp {
         // What the window shows starts as a new window's.
         let window_ui::WindowUi {
             canvas,
+            stock,
             restrict,
             spelling_review,
             status,
@@ -112,6 +113,9 @@ impl WordApp {
             clipboard_published: false,
             printing: Default::default(),
             print_feedback_seen: None,
+            title_bar_end: 0.0,
+            read_aloud_button: false,
+            read_aloud_asked: false,
             print_gen: 0,
             updates_rt: updates_ui::Runtime::default(),
             font_notice_seen: Vec::new(),
@@ -148,6 +152,7 @@ impl WordApp {
             closing: None,
             print_document: None,
             canvas,
+            stock,
             restrict,
             spelling_review,
             status,

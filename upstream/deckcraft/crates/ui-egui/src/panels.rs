@@ -28,6 +28,8 @@ mod thesaurus;
 use animation::animation;
 use background::background;
 use comments::comments;
+// Craft Suite: the Designer opens by itself (Show me design ideas automatically).
+pub(crate) use designer::auto_suggest;
 use designer::designer;
 use format_shape::format_shape;
 pub(crate) use format_shape::text_transparency_slider;

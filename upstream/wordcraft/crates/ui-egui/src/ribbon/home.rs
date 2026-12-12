@@ -22,6 +22,9 @@ use serde_json::Value;
 use super::{Ui, WordApp, json};
 use crate::colors::{Remember, Target};
 
+/// Craft Suite: the room between the Font group's font box and size box.
+const FONT_BOX_GAP: f32 = 4.0;
+
 /// A ribbon group titled `title`, with the Dialog Launcher `launcher` when it has one.
 fn ribbon_group(key: &'static str, title: &str, icon: &'static str, launcher: Option<&str>) -> RibbonGroup<'static> {
     let group = RibbonGroup::new(key, tl!(title).to_string(), crate::icons::spec(icon));
@@ -204,6 +207,9 @@ pub(super) fn home(row: &mut RibbonRow<'_>, app: &mut WordApp) {
                     if let Some(f) = out.picked {
                         let _ = app.run("format.font", json!({"name": f}));
                     }
+                    // Craft Suite: a gap between the font box and the size box; the row's no-gap spacing is for its small
+                    // buttons, and with the missing-font sign the two boxes ran into each other.
+                    ui.add_space(FONT_BOX_GAP);
                     // Given, not bound: a bound local rebuilt from the engine each frame cancels the typed draft (#8921).
                     let size = st.get("size").and_then(Value::as_f64).map(format_font_size).unwrap_or_default();
                     let out = craft::ui::pickers::ComboBox::new(tl!("Font Size").to_string(), Bind::given(size), font_size_entries())

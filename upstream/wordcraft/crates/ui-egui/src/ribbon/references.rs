@@ -27,6 +27,11 @@ pub(super) fn references(row: &mut RibbonRow<'_>, app: &mut WordApp) {
                     MenuItem::command(CommandRef::with_params("references.toc", params)).label(crate::tl!(label)).show(ui);
                 }
                 Divider::horizontal().show(ui);
+                // The built-in designs past the two automatic tables above.
+                for (id, label) in wordcraft_engine::cmd::references::TOC_PRESETS.iter().skip(2) {
+                    MenuItem::command(CommandRef::with_params("references.toc", json!({"preset": id}))).label(crate::tl!(label)).show(ui);
+                }
+                Divider::horizontal().show(ui);
                 MenuItem::command(CommandRef::with_params("ui.dialog", json!({"name": "toc"})))
                     .label(crate::tl!("Custom Table of Contents…"))
                     .show(ui);

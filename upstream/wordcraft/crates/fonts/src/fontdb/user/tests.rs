@@ -414,6 +414,25 @@ fn stored_names_are_safe_and_unique() {
     assert_eq!(unique_name("a.ttf", |n| n == "a.ttf" || n == "a-2.ttf"), "a-3.ttf");
 }
 
+/// A dual-boot Windows partition mounted under a parent folder gives its Windows/Fonts and,
+/// per user, the user-installed and Microsoft 365 cloud font folders; other folders give none.
+#[test]
+fn windows_font_folders_are_found_on_a_mounted_partition() {
+    let root = std::env::temp_dir().join(format!("wc-winfonts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let part = root.join("C_drive");
+    let cloud = part.join("Users/Ana/AppData/Local/Microsoft/FontCache/4/CloudFonts/Aptos");
+    for d in [part.join("Windows/Fonts"), cloud.clone(), part.join("Users/Ben/Documents"), root.join("data/Music")] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    std::fs::write(cloud.join("123.ttf"), b"x").unwrap();
+    std::fs::write(cloud.join("notes.txt"), b"x").unwrap();
+    let dirs = windows_font_dirs_under(std::slice::from_ref(&root));
+    assert_eq!(dirs, vec![part.join("Windows/Fonts"), part.join("Users/Ana/AppData/Local/Microsoft/FontCache/4/CloudFonts")]);
+    assert_eq!(font_files_under(&dirs), vec![cloud.join("123.ttf")]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[cfg(unix)]
 #[test]
 fn a_link_planted_at_the_temporary_name_is_not_written_through() {

@@ -1,23 +1,19 @@
-use super::galleries::{Fl, kurbo_flatten, layout_gallery, shapes_gallery};
+use super::galleries::{layout_gallery, shapes_gallery};
 use super::view::zoom_menu;
 use super::{Icon, SlideApp, states};
 use craft::keymap::CommandRef;
 use craft::menu::ribbon::{RibbonGroup, RibbonRow};
 use craft::pages::ui::TableSizePicker;
 use craft::ui::buttons::{Arrangement, Button, SplitButton, SplitMenu};
-use craft::ui::contract::{Bind, BodyCx, Entry, MemoKey, MemoProps, Props as _, Show as _, ShowContainer as _, TooltipSpec, Trigger};
+use craft::ui::contract::{Bind, BodyCx, Entry, Props as _, Show as _, ShowContainer as _, TooltipSpec, Trigger};
 use craft::ui::display::Divider;
 use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::pickers::{IconPicker, IconPickerGroup, IconPickerGroups, IconPickerItem, IconPickerSearch};
 use craft::ui::popover::Popover;
-use craft::ui::primitives::{Glyph, IconSpec};
 use craft::ui::runtime::access::PopupKind;
 use craft::ui::runtime::commands;
-use craft::ui::style::UiTokens;
 use deckcraft_engine::ToolKind;
-use egui::{Color32, Rect, Ui, pos2};
+use egui::Ui;
 use serde_json::json;
-use std::sync::OnceLock;
 
 fn photo_album_button(app: &mut SlideApp, ui: &mut Ui) {
     let entries = [
@@ -69,7 +65,23 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
         );
     });
     row.group(RibbonGroup::new("pictures", tl!("Images"), Icon::Picture.id().into()), |ui| {
-        Button::command("app.insertPictureDialog").label(tl!("Pictures")).icon(Icon::Picture.id()).arrangement(Arrangement::Stacked).show(ui);
+        // Craft Suite: Pictures offers this device, the shared Stock Images and Online Pictures.
+        let pictures = Button::new(tl!("Pictures"))
+            .icon(Icon::Picture.id())
+            .arrangement(Arrangement::Stacked)
+            .enabled(commands::resolve(ui.ctx(), "insert.picture").enabled)
+            .popup(PopupKind::Menu)
+            .show(ui);
+        Menu::new(tl!("Pictures options")).opened_by(&pictures.response, Trigger::Click).show(ui, |ui, cx| {
+            for (label, command) in
+                [(tl!("This Device…"), "app.insertPictureDialog"), (tl!("Stock Images…"), "app.stockImages"), (tl!("Online Pictures…"), "app.onlinePictures")]
+            {
+                if MenuItem::new(label).show(ui).ran {
+                    let _ = app.run(command, json!({}));
+                    cx.request_close();
+                }
+            }
+        });
         photo_album_button(app, ui);
         Button::new(tl!("Screenshot"))
             .icon(Icon::Screenshot.id())
@@ -206,76 +218,22 @@ pub(crate) fn insert(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
 }
 
 fn icons_popup(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>) {
-    static GLYPHS: OnceLock<Vec<IconGlyph>> = OnceLock::new();
-    let glyphs = GLYPHS.get_or_init(|| deckcraft_engine::icons::icons().iter().map(|icon| IconGlyph { name: icon.name }).collect());
-    let mut groups: Vec<IconPickerGroup<&'static str>> = Vec::new();
-    for (icon, glyph) in deckcraft_engine::icons::icons().iter().zip(glyphs) {
-        let at = match groups.iter().position(|group| group.name == icon.category) {
-            Some(at) => at,
-            None => {
-                groups.push(IconPickerGroup::new(icon.category, Vec::new()));
-                groups.len() - 1
-            }
-        };
-        groups[at].items.push(IconPickerItem::new(icon.name, icon.label).keywords(vec![icon.label.to_lowercase()]).icon(IconSpec::glyph(glyph)));
-    }
-    // The library scrolls its own rows under the search field, showing as many rows as production's 420-point list.
-    if let Some(name) = IconPicker::new(tl!("Icons"), Bind::given(None), &groups)
-        .group_display(IconPickerGroups::FlatWhileSearching)
-        .search(IconPickerSearch::KeepsQuery)
-        .empty(tl!("No icons match."))
-        .max_rows(12)
-        .columns(9)
-        .show(ui)
-        .picked
-    {
-        let _ = app.run("insert.icon", json!({"name": name}));
+    // Craft Suite: the shared 5,500-icon gallery (search, categories) instead of the Lucide set.
+    // One click inserts the icon as an editable shape; the full Stock Images window is one more
+    // click away.
+    let mut picked = None;
+    ui.allocate_ui(egui::vec2(440.0, 400.0), |ui| {
+        ui.set_min_size(egui::vec2(440.0, 400.0));
+        picked = app.icon_picker.show(ui);
+    });
+    Divider::horizontal().show(ui);
+    if Button::new(tl!("More in Stock Images…")).show(ui).clicked() {
+        let _ = app.run("app.stockImages", json!({"tab": "icons"}));
         cx.request_close();
     }
-}
-
-struct IconGlyph {
-    name: &'static str,
-}
-
-impl MemoProps for IconGlyph {
-    fn key(&self, key: &mut MemoKey) {
-        key.feed_hash(&self.name);
-    }
-}
-
-impl Glyph for IconGlyph {
-    fn paint(&self, painter: &egui::Painter, _tokens: &UiTokens, rect: Rect, color: Color32, _mirrored: bool) {
-        let Some(icon) = deckcraft_engine::icons::find(self.name) else { return };
-        let Some(outline) = deckcraft_engine::icons::outline(self.name) else { return };
-        let mut path = outline.clone();
-        let view = deckcraft_engine::icons::VIEW;
-        path.apply_affine(deckcraft_geom::Affine::scale_non_uniform(rect.width().max(1.0) as f64 / view, rect.height().max(1.0) as f64 / view));
-        let width = (rect.width() * icon.stroke as f32 / view as f32).clamp(1.0, 3.5);
-        let stroke_path = |points: Vec<egui::Pos2>, closed: bool| {
-            if points.len() > 1 {
-                if !closed {
-                    painter.circle_filled(points[0], width / 2.0, color);
-                    painter.circle_filled(points[points.len() - 1], width / 2.0, color);
-                }
-                painter.add(egui::Shape::Path(egui::epaint::PathShape {
-                    points,
-                    closed,
-                    fill: Color32::TRANSPARENT,
-                    stroke: egui::epaint::PathStroke::new(width, color),
-                }));
-            }
-        };
-        let mut points = Vec::new();
-        kurbo_flatten(&path, |element| match element {
-            Fl::Move(x, y) => {
-                stroke_path(std::mem::take(&mut points), false);
-                points.push(pos2(rect.min.x + x as f32, rect.min.y + y as f32));
-            }
-            Fl::Line(x, y) => points.push(pos2(rect.min.x + x as f32, rect.min.y + y as f32)),
-            Fl::Close => stroke_path(std::mem::take(&mut points), true),
-        });
-        stroke_path(points, false);
+    if let Some(icon) = picked {
+        let _ = app.run("insert.icon", json!({"name": icon.id, "source": "gallery"}));
+        cx.request_close();
     }
 }
 

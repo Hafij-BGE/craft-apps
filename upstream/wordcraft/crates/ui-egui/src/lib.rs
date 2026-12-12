@@ -420,6 +420,8 @@ pub struct WordApp {
     /// so a window can tell a new result from one it already said even when the text is the same.
     print_gen: u64,
     pub canvas: canvas::CanvasState,
+    /// Insert ▸ Pictures ▸ Stock Images and Online Pictures (the suite's shared gallery).
+    pub stock: Box<craft_gallery::stock::StockDialog>,
     /// The Restrict Editing pane (#412).
     pub(crate) restrict: restrict_pane::RestrictPane,
     /// The language-aware spelling and grammar task pane.
@@ -437,6 +439,13 @@ pub struct WordApp {
     /// The font database's [`generation`](wordcraft_fonts::FontDb::generation) last seen: when
     /// fonts are added or removed (by any route) the font lists and the layout are refreshed.
     font_generation: u64,
+    /// Room a host that embeds the app keeps at the right end of the title bar for its own window
+    /// buttons (0 by default). The title bar's controls end before it.
+    pub title_bar_end: f32,
+    /// Craft Suite: draw a Read aloud button after the AutoSave switch.
+    pub read_aloud_button: bool,
+    /// Craft Suite: the Read aloud button was clicked this frame (the host reads it and clears it).
+    pub read_aloud_asked: bool,
     /// Test-only catalog override so UI tests list only fixed `assets/fonts/` without scanning
     /// the host's system fonts.
     #[cfg(test)]

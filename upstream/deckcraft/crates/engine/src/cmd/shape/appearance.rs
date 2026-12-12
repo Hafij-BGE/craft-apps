@@ -65,7 +65,7 @@ pub(super) fn smooth_corners(s: &mut Session, p: &Value) -> Result<Value> {
 
 pub(super) fn change(s: &mut Session, p: &Value) -> Result<Value> {
     let name = str_param(p, "preset").ok_or_else(|| bad("shape.change", "missing `preset`"))?;
-    let info = deckcraft_geom::preset::info(name).ok_or_else(|| bad("shape.change", format!("unknown preset `{name}`")))?;
+    let info = crate::suite_presets::info(name).ok_or_else(|| bad("shape.change", format!("unknown preset `{name}`")))?;
     edit_geometry(s, p, "shape.change", |sh| {
         sh.geom = Geom::preset(info.name);
         let (tag, value) = crate::icons::INSERTED_ICON_TAG;

@@ -380,6 +380,12 @@ impl SheetApp {
                 self.notice = None;
                 Ok(Json::Null)
             }
+            // The workbook's fonts that aren't installed (drawn with a substitute).
+            "ui.fonts.missing" => Ok(json!({"missing": crate::fonts::missing_among(&self.used_fonts())})),
+            // Install fonts on this computer: {"windows": true} from a Windows installation on
+            // this PC, or {"folder": path}; "families" limits them (default with "windows": the
+            // workbook's missing fonts).
+            "ui.fonts.install" => self.install_fonts(p),
             _ => return None,
         };
         Some(r)
@@ -423,6 +429,21 @@ impl SheetApp {
             return protected;
         }
         self.session.active().and_then(|d| d.wb.active().map(|s| s.is_protected())).unwrap_or(false)
+    }
+
+    /// Inserts what the Stock Images dialog picked over the active cell: a picture with its
+    /// credit as alt text, or a library icon (as a PNG picture, so it survives xlsx).
+    pub fn insert_stock(&mut self, pick: craft_gallery::stock::Pick) {
+        match pick {
+            craft_gallery::stock::Pick::Icon(icon) => self.run_or_alert("insert.icons", json!({"name": icon.id, "source": "gallery"})),
+            craft_gallery::stock::Pick::Picture(c) => {
+                let mime = if c.ext == "png" { "image/png" } else { "image/jpeg" };
+                self.run_or_alert(
+                    "insert.picture",
+                    json!({"base64": gridcraft_engine::io::base64_encode(&c.bytes), "mime": mime, "alt": c.alt}),
+                )
+            }
+        }
     }
 
     pub fn open_dialog(&mut self, name: &str, params: Json) {

@@ -315,6 +315,11 @@ impl SlideApp {
                 return Ok(json!({"recent": self.ui.recent}));
             }
             "app.insertPictureDialog" => self.pick_and_insert("picture", "insert.picture"),
+            "app.stockImages" => match p.get("tab").and_then(Value::as_str) {
+                Some("icons") => self.stock.open_icons(),
+                _ => self.stock.open_images(),
+            },
+            "app.onlinePictures" => self.stock.open_online(),
             "app.smartArtPictureDialog" => {
                 if !self.host.files().can_pick() {
                     return Err("picking a Diagram picture needs the desktop app".into());

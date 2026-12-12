@@ -25,6 +25,7 @@ pub mod recovery;
 pub mod sample;
 pub mod sounds;
 pub mod spell;
+pub mod suite_presets;
 pub mod templates;
 pub mod thesaurus;
 pub mod tools;

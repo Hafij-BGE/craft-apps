@@ -173,6 +173,10 @@ impl WordApp {
         if moved(self) {
             return;
         }
+        // Insert ▸ Pictures ▸ Stock Images and Online Pictures (the suite's shared gallery).
+        if let Some(pick) = self.stock.show(ctx) {
+            insert_stock(self, pick);
+        }
         if had_dialogs && self.dialog_host.is_empty() && !self.file_dialog_open() && !self.ui.backstage {
             self.canvas.focus_page(ctx);
             self.canvas.focus_pending = true;
@@ -183,5 +187,18 @@ impl WordApp {
         if let Some(url) = self.canvas.open_url.take() {
             ctx.open_url(egui::OpenUrl::new_tab(url));
         }
+    }
+}
+
+/// Puts a Stock Images / Online Pictures pick in the document, as Insert ▸ Pictures does.
+fn insert_stock(app: &mut WordApp, pick: craft_gallery::stock::Pick) {
+    let r = match pick {
+        craft_gallery::stock::Pick::Icon(icon) => app.run("insert.icon", serde_json::json!({"id": icon.id, "source": "gallery"})),
+        craft_gallery::stock::Pick::Picture(c) => {
+            app.run("insert.picture", serde_json::json!({"data": wordcraft_engine::cmd::insert::base64_encode(&c.bytes), "alt": c.alt}))
+        }
+    };
+    if let Err(e) = r {
+        app.status(e);
     }
 }

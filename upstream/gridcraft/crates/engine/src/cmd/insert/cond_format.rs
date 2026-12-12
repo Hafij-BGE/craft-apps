@@ -397,6 +397,9 @@ pub(super) fn manage_cf(s: &mut Session, p: &Json) -> Result<Json> {
 pub(super) fn insert_icon(s: &mut Session, p: &Json) -> Result<Json> {
     let name = str_param(p, "name").unwrap_or("check").to_string();
     let size = f64_param(p, "size").unwrap_or(48.0).clamp(8.0, 1000.0) as f32;
+    if str_param(p, "source") == Some("gallery") {
+        return insert_gallery_icon(s, p, &name, size);
+    }
     let d = s.doc()?;
     let id = d.wb.next_object_id();
     let at = cell_param(s, p, "at")?.unwrap_or(d.selection.active);
@@ -417,4 +420,27 @@ pub(super) fn insert_icon(s: &mut Session, p: &Json) -> Result<Json> {
         cx.sheet_mut(sheet)?.shapes.push(shape);
         Ok(json!({"shape": id}))
     })
+}
+
+/// A shared-library icon, drawn at about 300 pixels per inch and placed as a picture (so it
+/// keeps its look in the saved .xlsx, where Sheet's own icons become plain shapes).
+fn insert_gallery_icon(s: &mut Session, p: &Json, name: &str, size: f32) -> Result<Json> {
+    let icon = craft_gallery::icons::find(name).ok_or_else(|| bad("insert.icons", format!("unknown icon `{name}`")))?;
+    let rgb = match crate::cmd::format::color_param(p.get("color")) {
+        Some(Color::Rgb(v)) => [(v >> 16) as u8, (v >> 8) as u8, v as u8],
+        _ => [0, 0, 0],
+    };
+    let px = (size * 300.0 / 72.0).round().clamp(64.0, 1024.0) as u16;
+    let png = icon.png(px, rgb).ok_or_else(|| bad("insert.icons", "couldn't draw the icon"))?;
+    let mut q = json!({"base64": crate::io::base64_encode(&png), "mime": "image/png", "width": size, "height": size, "alt": icon.label});
+    for k in ["at", "mode"] {
+        if let Some(v) = p.get(k) {
+            q[k] = v.clone();
+        }
+    }
+    let mut r = super::objects::insert_picture(s, &q)?;
+    if let Json::Object(m) = &mut r {
+        m.insert("icon".into(), json!(icon.id));
+    }
+    Ok(r)
 }

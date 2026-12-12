@@ -532,6 +532,18 @@ fn capped_named_instance_count(count: usize) -> usize {
     count.min(MAX_NAMED_INSTANCES_PER_FACE)
 }
 
+/// The families of the faces in the font file `data`, each once.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn file_families(data: &[u8]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for (_, family, _, _) in enumerate_faces(data) {
+        if !out.iter().any(|f| f.eq_ignore_ascii_case(&family)) {
+            out.push(family);
+        }
+    }
+    out
+}
+
 /// Parse every face in `data` (a font file or collection); a variable font yields one face per
 /// named instance (InDesign lists them as styles).
 fn enumerate_faces(data: &[u8]) -> Vec<Found> {
@@ -777,7 +789,19 @@ impl FontDb {
     /// The document adapter over the same process catalogue used by the font picker.
     pub fn global() -> &'static FontDb {
         static DB: std::sync::OnceLock<FontDb> = std::sync::OnceLock::new();
-        DB.get_or_init(|| FontDb::with_catalog(Catalog::global().clone(), CatalogScope::Process))
+        DB.get_or_init(|| {
+            let catalog = Catalog::global().clone();
+            // Craft Suite: extra font folders (a path list, like PATH) for fonts that aren't
+            // installed, such as a Windows partition's fonts when comparing with PowerPoint.
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(extra) = std::env::var_os("CRAFT_EXTRA_FONT_DIRS") {
+                let dirs: Vec<std::path::PathBuf> = std::env::split_paths(&extra).filter(|p| !p.as_os_str().is_empty()).collect();
+                if !dirs.is_empty() {
+                    catalog.set_app_dirs(dirs);
+                }
+            }
+            FontDb::with_catalog(catalog, CatalogScope::Process)
+        })
     }
 
     pub(crate) fn read_faces(&self) -> std::sync::RwLockReadGuard<'_, Vec<Arc<FontFace>>> {

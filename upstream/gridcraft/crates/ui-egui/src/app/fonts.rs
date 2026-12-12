@@ -1,4 +1,4 @@
-use super::{SheetApp, theme};
+use super::{Notice, NoticeKind, SheetApp, theme};
 use crate::fonts;
 
 impl SheetApp {
@@ -94,6 +94,71 @@ impl SheetApp {
         ctx.request_repaint();
     }
 
+    /// Say once per workbook which of its fonts aren't installed, in the notice bar (when it is
+    /// free), offering to install them from a Windows installation on this PC when there is one.
+    fn note_missing_fonts(&mut self, uid: u64, used: &[String]) {
+        if uid == 0 || self.notice.is_some() || self.fonts_noted.contains(&uid) {
+            return;
+        }
+        let missing = fonts::missing_among(used);
+        self.fonts_noted.insert(uid);
+        let Some(text) = crate::missing_fonts_text(&missing) else { return };
+        #[cfg(not(target_arch = "wasm32"))]
+        let action = (!fonts::windows_font_dirs().is_empty()).then(|| ("Install from Windows on this PC".to_string(), crate::INSTALL_FONTS.to_string()));
+        #[cfg(target_arch = "wasm32")]
+        let action = None;
+        self.notice = Some(Notice { text, kind: NoticeKind::Info, action });
+    }
+
+    /// `ui.fonts.install` and the notice's Install button: copy fonts into the user font folder
+    /// and use them at once.
+    pub fn install_fonts(&mut self, p: &serde_json::Value) -> Result<serde_json::Value, String> {
+        use serde_json::Value as Json;
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = p;
+            Err("installing fonts isn't available on the web".into())
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let missing = fonts::missing_among(&self.used_fonts());
+            let only: Option<Vec<String>> = match p.get("families").and_then(Json::as_array) {
+                Some(list) => Some(list.iter().filter_map(Json::as_str).map(str::to_string).collect()),
+                None if p.get("all").and_then(Json::as_bool) == Some(true) => None,
+                None if p.get("folder").is_some() => None,
+                None => Some(missing.clone()),
+            };
+            let dirs = match p.get("folder").and_then(Json::as_str) {
+                Some(f) if std::path::Path::new(f).is_dir() => vec![std::path::PathBuf::from(f)],
+                Some(f) => return Err(format!("{f}: not a folder")),
+                None => fonts::windows_font_dirs(),
+            };
+            if dirs.is_empty() {
+                return Err("no Windows installation found on this computer (looked for a mounted partition with Windows/Fonts)".into());
+            }
+            let r = fonts::install_fonts_from(&dirs, only.as_deref(), None);
+            let still = fonts::missing_among(&self.used_fonts());
+            // Bind the new families at the next frame.
+            self.fonts_bound.clear();
+            self.fonts_seen = (0, 0);
+            let text = match (r.added.is_empty(), still.is_empty()) {
+                (false, true) => format!("Installed {} on this computer.", r.added.join(", ")),
+                (false, false) => format!("Installed {}. Still not installed: {}.", r.added.join(", "), still.join(", ")),
+                (true, false) => format!("{} wasn't found in the Windows installation on this PC.", still.join(", ")),
+                (true, true) => "Every font this workbook uses is installed.".into(),
+            };
+            self.notice = Some(Notice { text, kind: NoticeKind::Info, action: None });
+            Ok(serde_json::json!({
+                "added": r.added,
+                "alreadyAvailable": r.already,
+                "notFound": still,
+                "errors": r.errors,
+                "to": r.to.map(|t| t.to_string_lossy().to_string()),
+                "searched": dirs.iter().map(|d| d.to_string_lossy().to_string()).collect::<Vec<_>>(),
+            }))
+        }
+    }
+
     /// Binds the workbook's installed fonts once the background scan has finished. Adding fonts
     /// re-applies the font set, which egui activates at the next pass, so skip this frame's paint
     /// (same one-frame cost as startup). Only when an open workbook changed.
@@ -104,6 +169,8 @@ impl SheetApp {
         }
         let used = self.used_fonts();
         self.fonts_seen = seen;
+        let uid = self.session.active().map(|d| d.uid).unwrap_or(0);
+        self.note_missing_fonts(uid, &used);
         if used == self.fonts_bound {
             return;
         }

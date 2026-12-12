@@ -19,6 +19,7 @@ use crate::{Status, WordApp, backstage, canvas, chrome, colors, dialogs, file_di
 /// and, for the ribbon tab and Backstage, in [`Prefs`].
 pub(crate) struct WindowUi {
     pub(crate) canvas: canvas::CanvasState,
+    pub(crate) stock: Box<craft_gallery::stock::StockDialog>,
     pub(crate) restrict: crate::restrict_pane::RestrictPane,
     pub(crate) spelling_review: Option<crate::proofing_pane::SpellingForm>,
     pub(crate) status: Option<Status>,
@@ -74,6 +75,7 @@ impl WindowUi {
         let Prefs { tab, backstage, backstage_page, nav_collapsed, .. } = Prefs::default();
         WindowUi {
             canvas: Default::default(),
+            stock: Default::default(),
             restrict: Default::default(),
             spelling_review: None,
             status: None,
@@ -156,8 +158,12 @@ impl WordApp {
             print_feedback_seen: _,
             print_gen: _,
             font_generation: _,
+            // The room a host keeps for its own window buttons at the title bar's end.
+            title_bar_end: _,
+            read_aloud_button: _,
+            read_aloud_asked: _,
             #[cfg(test)]
-                font_catalog: _,
+            font_catalog: _,
             updates_rt: _,
             font_notice_seen: _,
             font_notices: _,
@@ -195,6 +201,7 @@ impl WordApp {
             // Per window.
             ui,
             canvas,
+            stock,
             restrict,
             spelling_review,
             status,
@@ -294,6 +301,7 @@ impl WordApp {
         } = ui;
         swap_fields!(w:
             canvas,
+            stock,
             restrict,
             spelling_review,
             status,

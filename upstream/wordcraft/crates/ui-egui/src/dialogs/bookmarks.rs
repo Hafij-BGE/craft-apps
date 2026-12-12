@@ -10,6 +10,7 @@ use craft::ui::patterns::form_dialogs::{
 use craft::ui::pickers::{IconPicker, IconPickerGroup, IconPickerGroups, IconPickerItem};
 use craft::ui::primitives::{Glyph, IconSpec};
 use craft::ui::runtime::env::{Env, Label};
+use craft::ui::sections::{DialogRole, FooterButton};
 use serde::{Deserialize, Serialize};
 use wordcraft_render::icon_lib::{self, Category};
 
@@ -280,6 +281,17 @@ impl WordForm for IconsForm {
 
     fn commands(&self) -> Vec<(String, Value)> {
         self.picked.iter().map(|id| ("insert.icon".to_string(), json!({"id": id}))).collect()
+    }
+
+    /// The suite's shared library: thousands more, searchable, in Stock Images ▸ Icons.
+    fn extra_buttons(&self) -> Vec<FooterButton> {
+        let more = format!("{} ({})", tl!("More icons…"), craft_gallery::picker::thousands(craft_gallery::icons::all().len()));
+        vec![FooterButton::new(Label::from(more), DialogRole::Other)]
+    }
+
+    /// More icons… closes the dialog and opens the shared gallery on its Icons tab.
+    fn extra(&mut self, _at: usize) -> Vec<(String, Value)> {
+        vec![("ui.stockImages".to_string(), json!({"tab": "icons"}))]
     }
 }
 

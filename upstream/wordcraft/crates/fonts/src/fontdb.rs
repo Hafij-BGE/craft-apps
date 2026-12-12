@@ -16,6 +16,8 @@ use skrifa::{GlyphId, MetadataProvider};
 
 pub(crate) mod user;
 pub use user::{FONT_FILE_EXTS, FontFormat, Installed, MAX_FONT_FILE_BYTES, UserFont, UserFontError, decode_font_file, is_font_file_name, sniff};
+#[cfg(not(target_arch = "wasm32"))]
+pub use user::{font_files_under, windows_font_dirs, windows_font_dirs_under};
 
 mod catalog;
 mod face;
@@ -34,6 +36,8 @@ use fallback_data::{DiagramFallbackCache, FallbackCache, RunFallbackCache};
 #[cfg(not(target_arch = "wasm32"))]
 use names::CatalogEntry;
 pub use names::{LocalName, base_style, name_language_matches, system_font_dirs};
+#[cfg(not(target_arch = "wasm32"))]
+pub use names::font_file_families;
 use names::{MAX_FILE_FACES, enumerate_faces, make_face};
 #[cfg(test)]
 use names::{MAX_NAME_CHARS, file_face_names, font_faces, mini_font, name};

@@ -107,7 +107,8 @@ pub(crate) struct DialogRequest {
 
 impl SlideApp {
     /// Queues an open for the main window's dialog pump.
-    pub(crate) fn open_dialog(&mut self, id: &str, params: Value) {
+    /// Opens dialog `id` (Craft Suite: public, for the menu the suite draws).
+    pub fn open_dialog(&mut self, id: &str, params: Value) {
         self.dialogs.requests.push(DialogRequest { id: id.into(), params });
     }
 }
@@ -188,7 +189,7 @@ fn matching_dialog(host: &DialogHost, key: &str) -> Option<DialogId> {
         "customShow" => typed_id::<HostedListManager>(host),
         "spelling" => typed_id::<craft::text::ui::spelling::CheckSpellingDialog>(host),
         "find" => typed_id::<craft::text::ui::find::FindReplaceDialog>(host),
-        "quit" | "close" => typed_id::<UnsavedChangesDialog>(host),
+        "quit" | "close" => typed_id::<craft::ui::dialog::HostedUnsavedChangesDialog>(host),
         "about" => typed_id::<HostedAbout>(host),
         _ => host.open_dialogs().into_iter().find(|dialog| dialog.key.as_deref() == Some(key)).map(|dialog| dialog.id),
     }

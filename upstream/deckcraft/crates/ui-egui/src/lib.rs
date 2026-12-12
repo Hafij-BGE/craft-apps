@@ -205,6 +205,10 @@ pub struct SlideApp {
     pub ui: UiState,
     /// Spelling marks checked through the installed host's job service.
     pub squiggles: squiggles::Squiggles,
+    /// Craft Suite: Insert › Pictures › Stock Images / Online Pictures (the shared craft-gallery window).
+    pub stock: craft_gallery::stock::StockDialog,
+    /// Craft Suite: Insert › Icons: search and pick from the shared icon gallery.
+    pub icon_picker: craft_gallery::picker::IconPicker,
     /// The word looked up in the Thesaurus pane.
     pub thesaurus_query: String,
     /// The running slide show.
@@ -217,7 +221,11 @@ pub struct SlideApp {
     pub status: Option<(String, f64)>,
     /// A presentation being read in the background.
     pub opening: Option<opening::Opening>,
-    fonts_noted: std::collections::HashSet<u64>,
+    /// Craft Suite: the missing-fonts notice that offers to install them from Windows on this PC.
+    pub toast: Option<toast::Toast>,
+    /// Documents (by uid) whose missing fonts have been mentioned (Craft Suite: public, the suite
+    /// marks documents it opens itself).
+    pub fonts_noted: std::collections::HashSet<u64>,
     /// Frame and picture rendering measurements.
     pub perf: Perf,
     show_instance: u64,
@@ -225,6 +233,20 @@ pub struct SlideApp {
     pub eyedropper: Option<eyedropper::Armed>,
     /// Whether the platform integrates its window controls into the title bar.
     pub integrated_titlebar: bool,
+    /// Craft Suite: room a host that embeds the app keeps at the right end of the title bar for its
+    /// own window buttons (0 by default). The title bar's controls end before it.
+    pub title_bar_end: f32,
+    /// Craft Suite: the host already asked Save / Don't Save for the dirty presentations, so the
+    /// window closes without DeckCraft's own closing prompt.
+    pub quit_confirmed: bool,
+    /// Craft Suite: the host draws the canvas menu itself; a right-click only leaves its point in
+    /// `own_menu_at` (with `squiggles.menu_word` and the edit-points vertex set as for the menu).
+    pub own_canvas_menu: bool,
+    /// Craft Suite: where the canvas menu was asked for, when `own_canvas_menu` is on.
+    pub own_menu_at: Option<egui::Pos2>,
+    /// Craft Suite: the format Save suggests for a presentation that has no file yet: "deckcraft"
+    /// (the default) or "pptx". A host that sets one default for its apps changes it.
+    pub new_file_format: &'static str,
     /// File view, or the start page when no presentation is open.
     pub backstage: Option<backstage::Backstage>,
     pending_urls: Vec<String>,

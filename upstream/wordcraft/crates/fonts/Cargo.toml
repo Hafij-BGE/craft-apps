@@ -13,6 +13,8 @@ workspace = true
 test-support = []
 
 [dependencies]
+# Linux packages map craft-fonts from /usr/share/craft-suite/fonts (CRAFT_FONTS_SHARED, see build.rs).
+craft-font-files = { path = "../../../../crates/font-files" }
 kurbo = { workspace = true }
 skrifa = { workspace = true }
 harfrust = { workspace = true }

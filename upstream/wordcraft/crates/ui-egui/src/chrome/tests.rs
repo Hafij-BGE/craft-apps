@@ -1049,6 +1049,21 @@ fn title_bar_discord_button_keeps_accent_fill_and_icon_contrast_in_wide_and_narr
     }
 }
 
+/// Suite: a host that keeps room at the title bar's right end for its own window buttons
+/// (`title_bar_end`) gets the bar's controls, Discord included, before that room.
+#[test]
+fn the_title_bar_keeps_the_hosts_room_at_its_end() {
+    let mut a = new_app();
+    a.title_bar_end = 200.0;
+    let h = harness(a);
+    let discord = h.get_by_role_and_label(egui::accesskit::Role::Button, "Discord").rect();
+    assert!(discord.is_positive(), "Discord must be laid out");
+    assert!(discord.max.x <= 1440.0 - 200.0, "Discord sits under the host's buttons: {discord:?}");
+    let without = harness(new_app());
+    let full = without.get_by_role_and_label(egui::accesskit::Role::Button, "Discord").rect();
+    assert!(full.max.x > 1440.0 - 200.0, "without the room the controls run to the end: {full:?}");
+}
+
 /// #7445: the title bar's Discord community button uses the dedicated single-ink `discordPill` icon
 /// with `on_strong` contrast over the solid accent pill, while the ribbon's Review › Help › Community
 /// Discord button retains the branded `discord` icon with `class="accent"` ink.

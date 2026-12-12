@@ -14,6 +14,8 @@ use craft::ui::primitives::{HAlign, TextRun};
 use craft::ui::tile_grid::{CaptionPlace, Tile, TileGrid};
 use egui::Ui;
 
+mod page_parts;
+
 /// The symbol grid's cells: positions are their own keys.
 struct SymbolCells(usize);
 
@@ -48,9 +50,8 @@ pub(super) fn insert(row: &mut RibbonRow<'_>, app: &mut WordApp) {
                 Button::new(crate::tl!("Cover Page")).icon(IconId::new("coverPage")).tooltip(crate::tl!("Cover Page")),
                 crate::tl!("Cover Page"),
                 Some("insert.coverPage"),
-                |ui, _| {
-                    MenuItem::command(CommandRef::with_params("insert.coverPage", json!({}))).label(crate::tl!("Studio cover")).show(ui);
-                },
+                // Every built-in cover design (the suite's page designs).
+                |ui, _| page_parts::cover_page_menu(ui),
             );
             Button::command(CommandRef::with_params("insert.blankPage", json!({})))
                 .label(crate::tl!("Blank Page"))
@@ -101,11 +102,20 @@ pub(super) fn insert(row: &mut RibbonRow<'_>, app: &mut WordApp) {
         }
     });
     row.group(RibbonGroup::new("Illustrations", crate::tl!("Illustrations"), IconId::new("picture").into()), |ui| {
-        Button::command(CommandRef::with_params("insert.picture", json!({})))
-            .label(crate::tl!("Pictures"))
-            .icon(IconId::new("picture"))
-            .arrangement(Arrangement::Stacked)
-            .show(ui);
+        // Pictures from this device, the suite's Stock Images, or Online Pictures (Openverse).
+        menu_button(
+            ui,
+            Button::new(crate::tl!("Pictures")).icon(IconId::new("picture")).tooltip(crate::tl!("Pictures")).arrangement(Arrangement::Stacked),
+            crate::tl!("Pictures"),
+            Some("insert.picture"),
+            |ui, _| {
+                for (label, id) in
+                    [("This Device…", "insert.picture"), ("Stock Images…", "ui.stockImages"), ("Online Pictures…", "ui.onlinePictures")]
+                {
+                    MenuItem::command(CommandRef::with_params(id, json!({}))).label(crate::tl!(label)).show(ui);
+                }
+            },
+        );
         menu_button(
             ui,
             Button::new(crate::tl!("Shapes")).icon(IconId::new("shapes")).tooltip(crate::tl!("Shapes")).arrangement(Arrangement::Stacked),
@@ -172,10 +182,13 @@ pub(super) fn insert(row: &mut RibbonRow<'_>, app: &mut WordApp) {
             Button::new(crate::tl!("Header")).icon(IconId::new("header")).tooltip(crate::tl!("Header")).arrangement(Arrangement::Stacked),
             crate::tl!("Header"),
             Some("insert.header"),
-            |ui, _| {
+            |ui, cx| {
                 for (label, preset) in [("Blank", "blank"), ("Blank (Three Columns)", "blankThree"), ("Document Title", "title")] {
                     MenuItem::command(CommandRef::with_params("insert.header", json!({"preset": preset}))).label(crate::tl!(label)).show(ui);
                 }
+                Divider::horizontal().show(ui);
+                // The suite's drawn header designs.
+                page_parts::hf_gallery(ui, cx, app, "insert.header", true);
                 Divider::horizontal().show(ui);
                 for (label, id) in [("Edit Header", "insert.editHeader"), ("Remove Header", "insert.removeHeader")] {
                     MenuItem::command(CommandRef::with_params(id, json!({}))).label(crate::tl!(label)).show(ui);
@@ -187,10 +200,13 @@ pub(super) fn insert(row: &mut RibbonRow<'_>, app: &mut WordApp) {
             Button::new(crate::tl!("Footer")).icon(IconId::new("footer")).tooltip(crate::tl!("Footer")).arrangement(Arrangement::Stacked),
             crate::tl!("Footer"),
             Some("insert.footer"),
-            |ui, _| {
+            |ui, cx| {
                 for (label, preset) in [("Blank", "blank"), ("Blank (Three Columns)", "blankThree"), ("Page Number", "pageNumber")] {
                     MenuItem::command(CommandRef::with_params("insert.footer", json!({"preset": preset}))).label(crate::tl!(label)).show(ui);
                 }
+                Divider::horizontal().show(ui);
+                // The suite's drawn footer designs.
+                page_parts::hf_gallery(ui, cx, app, "insert.footer", false);
                 Divider::horizontal().show(ui);
                 for (label, id) in [("Edit Footer", "insert.editFooter"), ("Remove Footer", "insert.removeFooter")] {
                     MenuItem::command(CommandRef::with_params(id, json!({}))).label(crate::tl!(label)).show(ui);
@@ -205,19 +221,8 @@ pub(super) fn insert(row: &mut RibbonRow<'_>, app: &mut WordApp) {
                 .arrangement(Arrangement::Stacked),
             crate::tl!("Page Number"),
             Some("insert.pageNumber"),
-            |ui, _| {
-                for (label, params) in [
-                    ("Top of Page", json!({"position": "top", "align": "right"})),
-                    ("Bottom of Page", json!({"position": "bottom", "align": "center"})),
-                    ("Page X of Y", json!({"position": "bottom", "format": "x of y"})),
-                    ("Current Position", json!({"position": "current"})),
-                ] {
-                    MenuItem::command(CommandRef::with_params("insert.pageNumber", params)).label(crate::tl!(label)).show(ui);
-                }
-                MenuItem::command(CommandRef::with_params("ui.dialog", json!({"name": "pageNumbers"})))
-                    .label(crate::tl!("Format Page Numbers…"))
-                    .show(ui);
-            },
+            // Each position with every page-number style, and the margin positions (the suite's page designs).
+            |ui, _| page_parts::page_number_menu(ui),
         );
     });
     row.group(RibbonGroup::new("Text", crate::tl!("Text"), crate::icons::spec("textBox")), |ui| {
@@ -241,6 +246,7 @@ pub(super) fn insert(row: &mut RibbonRow<'_>, app: &mut WordApp) {
                     for name in parts {
                         MenuItem::command(CommandRef::with_params("insert.quickParts", json!({"insert": name}))).label(name).show(ui);
                     }
+                    page_parts::building_blocks_menu(ui);
                     MenuItem::command(CommandRef::with_params("ui.dialog", json!({"name": "field"}))).label(crate::tl!("Field…")).show(ui);
                 },
             );

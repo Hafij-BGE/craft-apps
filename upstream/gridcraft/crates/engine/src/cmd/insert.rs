@@ -149,7 +149,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Icons",
             ["Insert", "Illustrations"],
             None,
-            "{name: chart|table|sum|filter|lock|comment|picture|book|folder|search|calc|check|… , at?, size?: 48, color?: hex}",
+            "{name: chart|table|sum|filter|lock|comment|picture|book|folder|search|calc|check|… , source?: gallery (the shared 5,500-icon library, placed as a picture), at?, size?: 48, color?: hex}",
             has_doc,
             insert_icon
         ),
@@ -278,6 +278,18 @@ fn insert_symbol(s: &mut Session, p: &Json) -> Result<Json> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gallery_icons_go_in_as_pictures() {
+        let mut s = Session::new();
+        s.new_workbook();
+        let r = s.execute("insert.icons", json!({"name": "dna", "source": "gallery", "size": 36, "color": "1F6FEB"})).unwrap();
+        assert_eq!(r["icon"], "dna");
+        let d = s.doc().unwrap();
+        let img = d.wb.active().unwrap().images.last().expect("a picture");
+        assert_eq!((img.anchor.width, img.anchor.height), (36.0, 36.0));
+        assert!(s.execute("insert.icons", json!({"name": "no-such-icon", "source": "gallery"})).is_err());
+    }
 
     #[test]
     fn chart_from_whole_columns_uses_the_rows_in_use() {

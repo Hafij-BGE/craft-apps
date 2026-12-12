@@ -298,8 +298,8 @@ impl WordForm for PageNumbersForm {
     }
 
     fn body(&mut self, ui: &mut Ui, _cx: &mut FormCx<'_, '_>, _asks: &mut Vec<Asks>) -> bool {
-        let formats: Vec<Entry<String>> =
-            crate::dialogs_notes::FORMATS.iter().map(|(v, l)| Entry::new((*v).to_string(), tl!(l).to_string())).collect();
+        // Craft Suite: every number format a page number can take, the common ones first (the suite's page designs).
+        let formats: Vec<Entry<String>> = crate::dialogs_notes::page_formats().into_iter().map(|(v, l)| Entry::new(v.to_string(), l)).collect();
         labelled(ui, tl!("Number format").to_string(), |name, ui| Select::new(name, Bind::bound(&mut self.format), &formats).show(ui));
         captioned(ui, tl!("Page numbering").to_string(), |name, ui| {
             RadioGroup::new(name, Bind::bound(&mut self.cont)).show(ui, |ui, _| {
