@@ -299,6 +299,8 @@ pub struct Settings {
     pub new_tab_opens: NewTabOpens,
     /// Opening a file reuses an untouched blank tab of the same app instead of adding a tab.
     pub reuse_blank_tab: bool,
+    /// One tab per open document in each app's window (off: a window per document).
+    pub doc_tabs: bool,
     pub restore_tabs: bool,
     /// Files opened from the file manager go to the running window as new tabs.
     pub single_window: bool,
@@ -364,6 +366,7 @@ impl Default for Settings {
             ui_size: 100,
             new_tab_opens: NewTabOpens::Home,
             reuse_blank_tab: true,
+            doc_tabs: true,
             font_notice: true,
             intro_seen: false,
             restore_tabs: true,

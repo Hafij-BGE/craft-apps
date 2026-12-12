@@ -60,6 +60,22 @@ impl SuiteApp {
                             ui.radio_value(&mut s.title_bar, TitleBar::System, "The desktop's title bar");
                         });
                         ui.end_row();
+                        ui.label("Document tabs");
+                        ui.vertical(|ui| {
+                            ui.checkbox(&mut s.doc_tabs, "Show a tab for each open document");
+                            ui.label(RichText::new("Off: each document opens in a window of its own.").size(12.0).weak());
+                            ui.add_enabled_ui(s.doc_tabs, |ui| {
+                                ui.checkbox(&mut s.reuse_blank_tab, "An opened file replaces an untouched blank tab");
+                                ui.checkbox(&mut s.middle_click_closes, "Middle-click closes a tab");
+                                ui.horizontal(|ui| {
+                                    ui.label("Close buttons");
+                                    for c in crate::settings::CloseButtons::ALL {
+                                        ui.radio_value(&mut s.close_buttons, c, c.label());
+                                    }
+                                });
+                            });
+                        });
+                        ui.end_row();
                         ui.label("Interface");
                         ui.vertical(|ui| {
                             ui.horizontal(|ui| {

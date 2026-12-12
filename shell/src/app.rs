@@ -50,11 +50,21 @@ pub enum Action {
     OpenDialog,
     /// Opens the settings window.
     Settings,
+    /// A new blank document (a new tab, or a new window with tabs off).
+    New,
+    Activate(u64),
+    Close(u64),
+    CloseOthers(u64),
+    CloseAfter(u64),
+    Cycle(i32),
+    MoveTo { id: u64, target: u64, after: bool },
 }
 
 enum Prompt {
-    /// Save / Don't Save / Cancel when the window closes.
-    Save,
+    /// Save / Don't Save / Cancel for one tab.
+    SaveTab(u64),
+    /// Some tabs have unsaved changes when the window closes.
+    Quit(Vec<u64>),
     Message(String),
 }
 
@@ -65,6 +75,10 @@ pub struct SuiteApp {
     /// The one document (kept as a list: Ask AI and the font bar find it by id).
     pub tabs: Vec<Tab>,
     pub active: u64,
+    /// The tab last made current (`activated` runs when it changes).
+    shown: Option<u64>,
+    next_id: u64,
+    pub(crate) tab_drag: Option<u64>,
     pub actions: Vec<Action>,
     prompt: Option<Prompt>,
     allow_close: bool,
@@ -150,6 +164,9 @@ impl SuiteApp {
             settings,
             tabs: Vec::new(),
             active: 1,
+            shown: None,
+            next_id: 2,
+            tab_drag: None,
             actions: Vec::new(),
             prompt: None,
             allow_close: false,
@@ -176,27 +193,37 @@ impl SuiteApp {
             logo_shown: crate::settings::Logo::Classic,
         };
         app.logo_shown = app.settings.logo;
-        // The first file opens here; any more open in windows of their own.
+        // The first file opens here; more files are tabs, or windows of their own with tabs off.
         let mut files = request.files.into_iter();
         let first = files.next();
-        for f in files {
-            spawn_window(&f);
-        }
-        let doc = match first.as_deref().map(|p| Doc::open(p, ctx)) {
+        let mut docs: Vec<Doc> = Vec::new();
+        match first.as_deref().map(|p| Doc::open(p, ctx)) {
             Some(Ok(doc)) => {
                 app.settings.add_recent(first.as_deref().unwrap_or_default());
-                Some(doc)
+                docs.push(doc);
             }
-            Some(Err(e)) => {
-                app.message(ctx, format!("{}: {e}", first.as_deref().unwrap_or_default()));
-                None
-            }
-            None => None,
-        };
-        let doc = doc.or_else(|| Doc::new_blank(Kind::THIS, ctx));
-        if let Some(doc) = doc {
-            app.tabs.push(Tab { id: 1, content: Content::Doc(doc) });
+            Some(Err(e)) => app.message(ctx, format!("{}: {e}", first.as_deref().unwrap_or_default())),
+            None => {}
         }
+        for f in files {
+            if app.settings.doc_tabs {
+                match Doc::open(&f, ctx) {
+                    Ok(doc) => docs.push(doc),
+                    Err(e) => app.message(ctx, format!("{f}: {e}")),
+                }
+            } else {
+                spawn_window(&f);
+            }
+        }
+        if docs.is_empty()
+            && let Some(doc) = Doc::new_blank(Kind::THIS, ctx)
+        {
+            docs.push(doc);
+        }
+        for doc in docs {
+            app.push_tab(doc);
+        }
+        app.active = app.tabs.first().map_or(1, |t| t.id);
         if app.settings.check_updates_on_start {
             app.updater.start(ctx, false);
         }
@@ -220,16 +247,83 @@ impl SuiteApp {
     }
 
     fn doc(&mut self) -> Option<&mut Doc> {
-        match self.tabs.first_mut().map(|t| &mut t.content) {
+        let active = self.active;
+        match self.tabs.iter_mut().find(|t| t.id == active).map(|t| &mut t.content) {
             Some(Content::Doc(d)) => Some(d),
             None => None,
         }
+    }
+
+    fn push_tab(&mut self, doc: Doc) -> u64 {
+        let id = if self.tabs.is_empty() { 1 } else { self.next_id };
+        self.next_id = self.next_id.max(id + 1);
+        self.tabs.push(Tab { id, content: Content::Doc(doc) });
+        id
+    }
+
+    /// A new tab goes right after the current one.
+    fn place_tab(&mut self, doc: Doc) -> u64 {
+        let id = self.push_tab(doc);
+        if let (Some(from), Some(at)) = (self.tabs.iter().position(|t| t.id == id), self.tabs.iter().position(|t| t.id == self.active))
+            && from != at + 1
+            && from > at
+        {
+            let tab = self.tabs.remove(from);
+            self.tabs.insert(at + 1, tab);
+        }
+        id
+    }
+
+    fn index_of(&self, id: u64) -> Option<usize> {
+        self.tabs.iter().position(|t| t.id == id)
     }
 
     fn apply_actions(&mut self, ctx: &egui::Context) {
         for action in std::mem::take(&mut self.actions) {
             match action {
                 Action::Settings => self.settings_open = true,
+                Action::New => {
+                    if self.settings.doc_tabs {
+                        if let Some(doc) = Doc::new_blank(Kind::THIS, ctx) {
+                            self.active = self.place_tab(doc);
+                        }
+                    } else {
+                        spawn_window("");
+                    }
+                }
+                Action::Activate(id) => {
+                    if self.index_of(id).is_some() {
+                        self.active = id;
+                    }
+                }
+                Action::Close(id) => self.close(ctx, id),
+                Action::CloseOthers(id) => {
+                    let others: Vec<u64> = self.tabs.iter().map(|t| t.id).filter(|t| *t != id).collect();
+                    for t in others {
+                        self.close(ctx, t);
+                    }
+                }
+                Action::CloseAfter(id) => {
+                    if let Some(i) = self.index_of(id) {
+                        let after: Vec<u64> = self.tabs.iter().skip(i + 1).map(|t| t.id).collect();
+                        for t in after {
+                            self.close(ctx, t);
+                        }
+                    }
+                }
+                Action::Cycle(step) => {
+                    let n = self.tabs.len() as i32;
+                    if let (n @ 2.., Some(i)) = (n, self.index_of(self.active)) {
+                        self.active = self.tabs[(i as i32 + step).rem_euclid(n) as usize].id;
+                    }
+                }
+                Action::MoveTo { id, target, after } => {
+                    if let (Some(from), Some(_)) = (self.index_of(id), self.index_of(target)) {
+                        let tab = self.tabs.remove(from);
+                        let at = self.index_of(target).unwrap_or(0) + usize::from(after);
+                        self.tabs.insert(at.min(self.tabs.len()), tab);
+                    }
+                }
                 Action::Open(path) => self.open(ctx, &path),
                 Action::OpenDialog => {
                     let dialog = rfd::FileDialog::new().add_filter(Kind::THIS.noun(), Kind::THIS.extensions());
@@ -243,16 +337,29 @@ impl SuiteApp {
         }
     }
 
-    /// Opens a file here when this window holds nothing yet, else in a window of its own.
+    /// Opens a file: shows its tab when it is already open, else an untouched blank tab takes it,
+    /// else a new tab (a window of its own with tabs off).
     fn open(&mut self, ctx: &egui::Context, path: &str) {
+        if let Some(t) = self.tabs.iter().find(|t| t.path().as_deref() == Some(path)) {
+            self.active = t.id;
+            return;
+        }
         if Kind::for_path(path) != Some(Kind::THIS) {
             self.message(ctx, format!("{} does not open {path}", Kind::THIS.app_name()));
             return;
         }
-        let here = self.doc().filter(|d| d.untouched()).map(|d| d.open_here(path));
+        let reuse = self.settings.reuse_blank_tab;
+        let here = self.doc().filter(|d| reuse && d.untouched()).map(|d| d.open_here(path));
         match here {
             Some(Ok(())) => self.settings.add_recent(path),
             Some(Err(e)) => self.message(ctx, format!("{path}: {e}")),
+            None if self.settings.doc_tabs => match Doc::open(path, ctx) {
+                Ok(doc) => {
+                    self.active = self.place_tab(doc);
+                    self.settings.add_recent(path);
+                }
+                Err(e) => self.message(ctx, format!("{path}: {e}")),
+            },
             None => spawn_window(path),
         }
     }
@@ -284,22 +391,67 @@ impl SuiteApp {
 
     // ---- quitting ---------------------------------------------------------------------------
 
+    fn close(&mut self, ctx: &egui::Context, id: u64) {
+        let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) else { return };
+        let check = match &mut tab.content {
+            Content::Doc(doc) => doc.check_close(),
+        };
+        match check {
+            CloseCheck::Now => self.remove(ctx, id),
+            CloseCheck::Ask => {
+                self.active = id;
+                self.prompt = Some(Prompt::SaveTab(id));
+            }
+            // WordCraft shows its prompt; its answer closes the tab (`Doc::close_confirmed`).
+            CloseCheck::AppAsks => self.active = id,
+            CloseCheck::Busy(msg) => self.message(ctx, msg),
+        }
+    }
+
+    /// Takes a tab away; the last one closes the window.
+    fn remove(&mut self, ctx: &egui::Context, id: u64) {
+        let Some(i) = self.index_of(id) else { return };
+        let tab = self.tabs.remove(i);
+        let Content::Doc(doc) = &tab.content;
+        doc.save_prefs();
+        drop(tab);
+        if self.shown == Some(id) {
+            self.shown = None;
+        }
+        if self.tabs.is_empty() {
+            self.quit(ctx);
+            return;
+        }
+        if self.active == id {
+            // The tab to its right, else the one to its left.
+            let at = i.min(self.tabs.len() - 1);
+            self.active = self.tabs[at].id;
+        }
+        ctx.request_repaint();
+    }
+
     fn begin_quit(&mut self, ctx: &egui::Context) {
+        let dirty: Vec<u64> = self.tabs.iter().filter(|t| t.dirty()).map(|t| t.id).collect();
+        if !dirty.is_empty() {
+            self.active = dirty[0];
+            self.prompt = Some(Prompt::Quit(dirty));
+            return;
+        }
+        // Each app's own quit check (WordCraft asks in its own dialog).
         let check = match self.doc() {
             Some(d) => d.check_close(),
             None => CloseCheck::Now,
         };
         match check {
-            CloseCheck::Now => self.quit(ctx),
-            CloseCheck::Ask => self.prompt = Some(Prompt::Save),
-            // WordCraft shows its own prompt; its answer closes the window (`close_confirmed`).
+            CloseCheck::Now | CloseCheck::Ask => self.quit(ctx),
             CloseCheck::AppAsks => {}
             CloseCheck::Busy(msg) => self.message(ctx, msg),
         }
     }
 
     fn quit(&mut self, ctx: &egui::Context) {
-        if let Some(d) = self.doc() {
+        for t in &mut self.tabs {
+            let Content::Doc(d) = &mut t.content;
             d.allow_window_close();
         }
         self.allow_close = true;
@@ -310,6 +462,44 @@ impl SuiteApp {
 
     /// The shortcuts of Ask AI, taken out of the input before the app sees them.
     fn take_shortcuts(&mut self, raw: &mut egui::RawInput) {
+        // Ctrl+N: a new document (a tab, or a window of its own with tabs off). Ctrl+Alt+PageUp /
+        // PageDown cycle the tabs, Shift moves the tab; Ctrl+Alt+Insert opens one, Ctrl+Alt+F4 closes.
+        if self.settings.ctrl_n_new_tab && self.settings.doc_tabs {
+            let mut hit = false;
+            raw.events.retain(|e| {
+                let egui::Event::Key { key: egui::Key::N, pressed, modifiers, repeat, .. } = e else { return true };
+                if !(modifiers.ctrl && !modifiers.alt && !modifiers.shift) {
+                    return true;
+                }
+                hit |= *pressed && !*repeat;
+                false
+            });
+            if hit {
+                self.actions.push(Action::New);
+            }
+        }
+        if self.settings.shortcuts && self.settings.doc_tabs {
+            let active = self.active;
+            let mut acts = Vec::new();
+            raw.events.retain(|e| {
+                let egui::Event::Key { key, pressed, modifiers, .. } = e else { return true };
+                if !(modifiers.ctrl && modifiers.alt) {
+                    return true;
+                }
+                let a = match (key, modifiers.shift) {
+                    (egui::Key::PageDown, false) => Action::Cycle(1),
+                    (egui::Key::PageUp, false) => Action::Cycle(-1),
+                    (egui::Key::Insert, _) => Action::New,
+                    (egui::Key::F4, _) => Action::Close(active),
+                    _ => return true,
+                };
+                if *pressed {
+                    acts.push(a);
+                }
+                false
+            });
+            self.actions.extend(acts);
+        }
         // F1: opens and closes the Ask AI panel (no app uses F1). Not during a slideshow.
         #[cfg(feature = "ai")]
         if self.ai.config.enabled && !self.presenting() {
@@ -356,7 +546,7 @@ impl SuiteApp {
 
     fn update_title(&mut self, ctx: &egui::Context) {
         let name = Kind::THIS.app_name();
-        let title = match self.tabs.first() {
+        let title = match self.tab(self.active) {
             Some(t) => format!("{}{} — {name}", t.title(), if t.dirty() { " •" } else { "" }),
             None => name.to_string(),
         };
@@ -393,28 +583,62 @@ impl SuiteApp {
         let modal = egui::Modal::new(egui::Id::new("craft_app_prompt")).show(ctx, |ui| {
             ui.set_max_width(420.0);
             match &prompt {
-                Prompt::Save => {
-                    let name = self.tabs.first().map(|t| t.title()).unwrap_or_default();
+                Prompt::SaveTab(id) => {
+                    let Some(tab) = self.tab(*id) else {
+                        keep = false;
+                        return;
+                    };
+                    let name = tab.title();
                     ui.label(egui::RichText::new(format!("Do you want to save the changes to “{name}”?")).strong());
                     ui.label("Your changes will be lost if you don't save them.");
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         if ui.button("Save").clicked() {
                             keep = false;
-                            let result = match self.doc() {
-                                Some(doc) => doc.save_for_close(),
+                            let result = match self.tabs.iter_mut().find(|t| t.id == *id).map(|t| &mut t.content) {
+                                Some(Content::Doc(doc)) => doc.save_for_close(),
                                 None => Ok(true),
                             };
                             match result {
-                                Ok(true) => self.quit(ui.ctx()),
+                                Ok(true) => self.actions.push(Action::Close(*id)),
                                 Ok(false) => {}
                                 Err(e) => self.prompt = Some(Prompt::Message(format!("Couldn't save “{name}”: {e}"))),
                             }
                         }
                         if ui.button("Don't Save").clicked() {
                             keep = false;
-                            if let Some(doc) = self.doc() {
+                            if let Some(Content::Doc(doc)) = self.tabs.iter_mut().find(|t| t.id == *id).map(|t| &mut t.content) {
                                 doc.discard();
+                            }
+                            self.remove(ui.ctx(), *id);
+                        }
+                        if ui.button("Cancel").clicked() {
+                            keep = false;
+                        }
+                    });
+                }
+                Prompt::Quit(ids) => {
+                    ui.label(egui::RichText::new("Some documents have unsaved changes").strong());
+                    for id in ids {
+                        if let Some(t) = self.tab(*id) {
+                            ui.label(format!("• {}", t.title()));
+                        }
+                    }
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Review").on_hover_text("Show the first unsaved tab").clicked() {
+                            keep = false;
+                            if let Some(id) = ids.first() {
+                                self.active = *id;
+                            }
+                        }
+                        if ui.button("Quit without saving").clicked() {
+                            keep = false;
+                            for t in &mut self.tabs {
+                                let Content::Doc(d) = &mut t.content;
+                                if d.dirty() {
+                                    d.discard();
+                                }
                             }
                             self.quit(ui.ctx());
                         }
@@ -432,7 +656,7 @@ impl SuiteApp {
                 }
             }
         });
-        if modal.should_close() {
+        if modal.should_close() && !matches!(prompt, Prompt::Quit(_)) {
             keep = false;
         }
         if keep && self.prompt.is_none() {
@@ -473,7 +697,7 @@ impl SuiteApp {
     }
 
     pub(crate) fn presenting(&self) -> bool {
-        matches!(self.tabs.first().map(|t| &t.content), Some(Content::Doc(d)) if d.presenting())
+        matches!(self.tab(self.active).map(|t| &t.content), Some(Content::Doc(d)) if d.presenting())
     }
 
     /// Whether the window fills the screen (no edges to resize, no border).
@@ -571,7 +795,8 @@ impl eframe::App for SuiteApp {
             pinch.feed(raw);
         }
         let suite_zoom = self.suite_zoom();
-        if let Some(Tab { content: Content::Doc(doc), .. }) = self.tabs.first_mut() {
+        let active = self.active;
+        if let Some(Tab { content: Content::Doc(doc), .. }) = self.tabs.iter_mut().find(|t| t.id == active) {
             pinned_zoom(ctx, doc, suite_zoom, |doc| doc.raw_input_hook(ctx, raw, suite_zoom));
         }
     }
@@ -599,8 +824,30 @@ impl eframe::App for SuiteApp {
         if std::mem::take(&mut self.close_requested) && self.prompt.is_none() {
             self.begin_quit(ctx);
         }
-        if self.doc().is_some_and(|d| d.close_confirmed()) {
-            self.quit(ctx);
+        // Tabs whose own Save prompt was answered (or File › Close chosen) close.
+        let done: Vec<u64> = self
+            .tabs
+            .iter_mut()
+            .filter_map(|t| {
+                let Content::Doc(d) = &mut t.content;
+                d.close_confirmed().then_some(t.id)
+            })
+            .collect();
+        for id in done {
+            self.remove(ctx, id);
+        }
+        if self.tab(self.active).is_none()
+            && let Some(t) = self.tabs.first()
+        {
+            self.active = t.id;
+        }
+        // Switching tabs: the new tab's app gets `activated` (it re-installs what it needs).
+        if self.shown != Some(self.active) {
+            self.shown = Some(self.active);
+            if let Some(d) = self.doc() {
+                d.activated(ctx);
+            }
+            ctx.request_repaint();
         }
         // The interface font (Settings), kept while the app installs fonts of its own.
         let face = crate::uifont::face(&self.settings.ui_font);
@@ -624,18 +871,22 @@ impl eframe::App for SuiteApp {
         self.zoom_applied = suite_zoom;
         let system_dark = ctx.system_theme() == Some(egui::Theme::Dark);
         let settings = self.settings.clone();
-        if let Some(Tab { content: Content::Doc(doc), .. }) = self.tabs.first_mut() {
+        let active = self.active;
+        for tab in &mut self.tabs {
+            let Content::Doc(doc) = &mut tab.content;
             if settings.apps_follow_theme {
                 doc.follow_theme(settings.theme, system_dark);
             }
             doc.follow_settings(&settings);
-            if let Some(latest) = doc.latest_recent().map(str::to_string)
-                && self.settings.recent.first() != Some(&latest)
-                && self.saved.recent.first().is_some()
-            {
-                self.settings.add_recent(&latest);
+            if tab.id == active {
+                if let Some(latest) = doc.latest_recent().map(str::to_string)
+                    && self.settings.recent.first() != Some(&latest)
+                    && self.saved.recent.first().is_some()
+                {
+                    self.settings.add_recent(&latest);
+                }
+                pinned_zoom(ctx, doc, suite_zoom, |doc| doc.logic(ctx, frame));
             }
-            pinned_zoom(ctx, doc, suite_zoom, |doc| doc.logic(ctx, frame));
         }
     }
 
@@ -659,7 +910,10 @@ impl eframe::App for SuiteApp {
         }
         #[cfg(all(feature = "ai", unix, not(target_os = "macos")))]
         crate::ai::reading_pill(self, &ctx);
-        let in_app_title = self.tabs.first().is_some_and(|t| matches!(&t.content, Content::Doc(d) if d.has_title_bar()));
+        let in_app_title = self.tab(self.active).is_some_and(|t| matches!(&t.content, Content::Doc(d) if d.has_title_bar()));
+        if self.settings.doc_tabs && !presenting {
+            self.tab_strip(ui);
+        }
         let ai_w = self.ai_button_w();
         let controls = self.integrated() && !presenting;
         let end = if presenting { 0.0 } else { ai_w + if controls { crate::tabbar::WINDOW_CONTROLS_W } else { 0.0 } };
@@ -667,10 +921,11 @@ impl eframe::App for SuiteApp {
         if !presenting && !in_app_title && (controls || ai_w > 0.0) {
             self.slim_title_row(ui);
         }
-        let id = self.tabs.first().map_or(1, |t| t.id);
+        let id = self.active;
         let mut area = ui.available_rect_before_wrap();
         let mut title_h = crate::tabbar::APP_TITLE_H;
-        if let Some(Tab { content: Content::Doc(doc), .. }) = self.tabs.first_mut() {
+        let active = self.active;
+        if let Some(Tab { content: Content::Doc(doc), .. }) = self.tabs.iter_mut().find(|t| t.id == active) {
             if !presenting {
                 crate::fontbar::show(&mut self.fontbar, &mut self.settings, id, doc, ui);
             }
@@ -705,7 +960,7 @@ impl eframe::App for SuiteApp {
 
     fn on_exit(&mut self) {
         hosts::finish_print_jobs();
-        if let Some(Tab { content: Content::Doc(d), .. }) = self.tabs.first() {
+        if let Some(Tab { content: Content::Doc(d), .. }) = self.tab(self.active) {
             d.save_prefs();
         }
         self.settings.save();
@@ -776,7 +1031,11 @@ impl SuiteApp {
 fn spawn_window(path: &str) {
     match std::env::current_exe() {
         Ok(exe) => {
-            if let Err(e) = std::process::Command::new(exe).arg(path).spawn() {
+            let mut cmd = std::process::Command::new(exe);
+            if !path.is_empty() {
+                cmd.arg(path);
+            }
+            if let Err(e) = cmd.spawn() {
                 log::warn!("{path}: {e}");
             }
         }

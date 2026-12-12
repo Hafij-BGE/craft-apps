@@ -10,6 +10,8 @@ mod ai;
 mod app;
 #[path = "../../../shell/src/ctxmenu.rs"]
 mod ctxmenu;
+#[path = "../../../shell/src/doctabs.rs"]
+mod doctabs;
 #[path = "../../../shell/src/fontbar.rs"]
 mod fontbar;
 #[path = "../../../shell/src/hosts.rs"]
