@@ -1,0 +1,60 @@
+# Builds Word, PowerPoint and Excel for Windows (installer and zip) and adds them to a release.
+# Run by hand with the release tag (for example v0.1.0); the files are added to that release.
+name: Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to add the files to (empty: only build)
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [word, powerpoint, excel]
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Rust
+        run: rustup update stable --no-self-update && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/${{ matrix.app }}
+          shared-key: craft-${{ matrix.app }}-windows
+      - name: Inno Setup
+        run: |
+          if [ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then choco install innosetup -y --no-progress; fi
+      - name: Build the installer and zip
+        run: packaging/build-windows.sh ${{ matrix.app }}
+      - name: Smoke test
+        run: |
+          ls -la dist
+          test -s "build/windows-${{ matrix.app }}/Craft"*/craft-${{ matrix.app }}.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: craft-${{ matrix.app }}-windows
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
+          if-no-files-found: error
+      - name: Add to the release
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.tag }}" dist/*.zip dist/*-setup.exe --clobber --repo "${{ github.repository }}"
