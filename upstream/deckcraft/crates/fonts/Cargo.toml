@@ -8,6 +8,9 @@ description = "DeckCraft fonts: font database (craft-fonts + system), substitute
 [lints]
 workspace = true
 
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+craft = { workspace = true, features = ["platform"] }
+
 [dependencies]
 # Craft Suite: Linux packages map craft-fonts from /usr/share/craft-suite/fonts (CRAFT_FONTS_SHARED, see build.rs).
 craft-font-files = { path = "../../../../crates/font-files" }
