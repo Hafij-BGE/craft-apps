@@ -67,6 +67,8 @@ impl SuiteApp {
                             ui.add_enabled_ui(s.doc_tabs, |ui| {
                                 ui.checkbox(&mut s.reuse_blank_tab, "An opened file replaces an untouched blank tab");
                                 ui.checkbox(&mut s.middle_click_closes, "Middle-click closes a tab");
+                                ui.checkbox(&mut s.restore_tabs, "Reopen the documents of the last session when the app starts");
+                                ui.checkbox(&mut s.confirm_quit_with_tabs, "Ask before closing the window with several tabs open");
                                 ui.horizontal(|ui| {
                                     ui.label("Close buttons");
                                     for c in crate::settings::CloseButtons::ALL {

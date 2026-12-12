@@ -65,6 +65,8 @@ enum Prompt {
     SaveTab(u64),
     /// Some tabs have unsaved changes when the window closes.
     Quit(Vec<u64>),
+    /// Closing the window with several tabs open (Settings › Ask before closing several tabs).
+    QuitMany(usize),
     Message(String),
 }
 
@@ -72,6 +74,10 @@ pub struct SuiteApp {
     pub settings: Settings,
     /// The settings as last written, to save only changes.
     saved: Settings,
+    /// The shared office file as last read or written here: a newer one is another app's change.
+    shared_seen: Option<std::time::SystemTime>,
+    shared_poll: f64,
+    quit_confirmed: bool,
     /// The one document (kept as a list: Ask AI and the font bar find it by id).
     pub tabs: Vec<Tab>,
     pub active: u64,
@@ -161,6 +167,9 @@ impl SuiteApp {
     pub fn new(ctx: &egui::Context, settings: Settings, request: Request) -> SuiteApp {
         let mut app = SuiteApp {
             saved: settings.clone(),
+            shared_seen: Settings::shared_stamp(),
+            shared_poll: 0.0,
+            quit_confirmed: false,
             settings,
             tabs: Vec::new(),
             active: 1,
@@ -213,6 +222,16 @@ impl SuiteApp {
                 }
             } else {
                 spawn_window(&f);
+            }
+        }
+        if docs.is_empty() && first.is_none() && app.settings.restore_tabs && app.settings.doc_tabs {
+            // The files this app had open when it last closed.
+            for t in app.settings.session.clone() {
+                if std::path::Path::new(&t.path).exists()
+                    && let Ok(doc) = Doc::open(&t.path, ctx)
+                {
+                    docs.push(doc);
+                }
             }
         }
         if docs.is_empty()
@@ -437,6 +456,10 @@ impl SuiteApp {
             self.prompt = Some(Prompt::Quit(dirty));
             return;
         }
+        if self.settings.confirm_quit_with_tabs && self.tabs.len() > 1 && !self.quit_confirmed {
+            self.prompt = Some(Prompt::QuitMany(self.tabs.len()));
+            return;
+        }
         // Each app's own quit check (WordCraft asks in its own dialog).
         let check = match self.doc() {
             Some(d) => d.check_close(),
@@ -572,7 +595,27 @@ impl SuiteApp {
         if self.settings != self.saved {
             self.settings.save();
             self.saved = self.settings.clone();
+            self.shared_seen = Settings::shared_stamp();
         }
+    }
+
+    /// Another Craft app changed the shared office settings (or Ask AI config): take them now.
+    fn follow_shared(&mut self, ctx: &egui::Context) {
+        let now = ctx.input(|i| i.time);
+        ctx.request_repaint_after(std::time::Duration::from_millis(1000));
+        if now - self.shared_poll < 0.8 {
+            return;
+        }
+        self.shared_poll = now;
+        let stamp = Settings::shared_stamp();
+        if stamp != self.shared_seen && self.settings == self.saved {
+            self.settings.reload_shared();
+            self.saved = self.settings.clone();
+            self.shared_seen = stamp;
+            ctx.request_repaint();
+        }
+        #[cfg(feature = "ai")]
+        crate::ai::follow_file(self);
     }
 
     fn show_prompt(&mut self, ctx: &egui::Context) {
@@ -641,6 +684,20 @@ impl SuiteApp {
                                 }
                             }
                             self.quit(ui.ctx());
+                        }
+                        if ui.button("Cancel").clicked() {
+                            keep = false;
+                        }
+                    });
+                }
+                Prompt::QuitMany(n) => {
+                    ui.label(egui::RichText::new(format!("Close the window and its {n} documents?")).strong());
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Close all").clicked() {
+                            keep = false;
+                            self.quit_confirmed = true;
+                            self.close_requested = true;
                         }
                         if ui.button("Cancel").clicked() {
                             keep = false;
@@ -819,6 +876,7 @@ impl eframe::App for SuiteApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::BeginResize(dir));
         }
         self.apply_actions(ctx);
+        self.follow_shared(ctx);
         #[cfg(feature = "ai")]
         crate::ai::logic(self, ctx);
         if std::mem::take(&mut self.close_requested) && self.prompt.is_none() {
@@ -911,9 +969,7 @@ impl eframe::App for SuiteApp {
         #[cfg(all(feature = "ai", unix, not(target_os = "macos")))]
         crate::ai::reading_pill(self, &ctx);
         let in_app_title = self.tab(self.active).is_some_and(|t| matches!(&t.content, Content::Doc(d) if d.has_title_bar()));
-        if self.settings.doc_tabs && !presenting {
-            self.tab_strip(ui);
-        }
+        let strip = self.offer_strip(&ctx, self.settings.doc_tabs && !presenting);
         let ai_w = self.ai_button_w();
         let controls = self.integrated() && !presenting;
         let end = if presenting { 0.0 } else { ai_w + if controls { crate::tabbar::WINDOW_CONTROLS_W } else { 0.0 } };
@@ -933,6 +989,9 @@ impl eframe::App for SuiteApp {
             doc.set_title_bar_end(if in_app_title { end } else { 0.0 });
             pinned_zoom(&ctx, doc, suite_zoom, |doc| ui.push_id(("craft_app_doc", id), |ui| doc.ui(ui, frame)));
             title_h = doc.title_bar_height();
+        }
+        if let Some(strip) = strip {
+            self.take_strip(strip);
         }
         if in_app_title && end > 0.0 {
             self.top_right(&ctx, area, title_h, controls);
@@ -962,6 +1021,14 @@ impl eframe::App for SuiteApp {
         hosts::finish_print_jobs();
         if let Some(Tab { content: Content::Doc(d), .. }) = self.tab(self.active) {
             d.save_prefs();
+        }
+        if self.settings.restore_tabs && self.settings.doc_tabs {
+            self.settings.session = self
+                .tabs
+                .iter()
+                .filter_map(|t| t.path())
+                .map(|path| crate::settings::SavedTab { path, pinned: false, color: None })
+                .collect();
         }
         self.settings.save();
     }

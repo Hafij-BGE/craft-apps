@@ -111,6 +111,13 @@ impl WordApp {
                     }
                 },
             )
+            // Craft Apps: the document tab strip goes under the ribbon.
+            .top(Slot::new("craftAppTabs").size(SlotSize::Content), |_| None, |ui, _, _app| {
+                let ctx = ui.ctx().clone();
+                if let Some(hook) = ctx.data(|d| d.get_temp::<std::sync::Arc<dyn Fn(&mut egui::Ui) + Send + Sync>>(egui::Id::new("craft_apps_below_ribbon"))) {
+                    hook(ui);
+                }
+            })
             // As tall as the bar: a failure's line under the message puts Install below the first line, and a slot of
             // the default size (one options bar high) clips it, so a press on it reached nothing.
             .top(Slot::new("languagePack").size(SlotSize::Content).visible(language_packs::bar_offer(self)), |_| None, language_packs::pack_bar)

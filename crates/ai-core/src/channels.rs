@@ -156,6 +156,11 @@ impl Config {
         c
     }
 
+    /// When `ai.json` last changed.
+    pub fn stamp() -> Option<std::time::SystemTime> {
+        std::fs::metadata(path()?).and_then(|m| m.modified()).ok()
+    }
+
     pub fn save(&self) {
         let Some(p) = path() else { return };
         if let Some(dir) = p.parent() {

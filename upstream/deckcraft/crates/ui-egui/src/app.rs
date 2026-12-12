@@ -448,6 +448,13 @@ impl SlideApp {
         AppShell::new(WindowKey::main())
             .title_bar(|_| None, |ui, cx, app| ribbon::title_bar(app, ui, cx))
             .top(Slot::new("ribbon").label("Ribbon").visible(editor).size(SlotSize::Content), |_| None, |ui, _, app| ribbon::show(app, ui))
+            // Craft Apps: the document tab strip goes under the ribbon.
+            .top(Slot::new("craftAppTabs").size(SlotSize::Content).visible(editor), |_| None, |ui, _, _app| {
+                let ctx = ui.ctx().clone();
+                if let Some(hook) = ctx.data(|d| d.get_temp::<std::sync::Arc<dyn Fn(&mut egui::Ui) + Send + Sync>>(egui::Id::new("craft_apps_below_ribbon"))) {
+                    hook(ui);
+                }
+            })
             .status(editor, |_| None, |ui, _, app| status::status_bar(app, ui))
             .page(
                 show_page || self.backstage.is_some(),

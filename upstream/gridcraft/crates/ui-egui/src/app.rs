@@ -236,6 +236,13 @@ impl SheetApp {
             backstage::show(self, ui);
         } else {
             ribbon::show(self, ui);
+            // Craft Apps: the document tab strip goes under the ribbon.
+            {
+            let ctx = ui.ctx().clone();
+            if let Some(hook) = ctx.data(|d| d.get_temp::<std::sync::Arc<dyn Fn(&mut egui::Ui) + Send + Sync>>(egui::Id::new("craft_apps_below_ribbon"))) {
+                hook(ui);
+            }
+        }
             widgets::notice_bar(self, ui);
             // Python mode edits only in the formula bar: it shows while a Python edit is open,
             // also when the preference hides it.

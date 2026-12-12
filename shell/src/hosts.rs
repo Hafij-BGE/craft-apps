@@ -923,6 +923,10 @@ thread_local! {
 /// craft runtime is installed on the whole window and takes an Esc that no craft control has
 /// focus for as its own "cancel", so DeckCraft never saw it: a slideshow didn't end on Esc.
 pub fn hold_escapes(raw: &mut egui::RawInput) {
+    // Only a Word tab's craft runtime takes the Esc; PowerPoint and Excel run DeckCraft/GridCraft alone.
+    if !cfg!(feature = "word") {
+        return;
+    }
     let mut held = Vec::new();
     raw.events.retain(|e| {
         let esc = matches!(e, egui::Event::Key { key: egui::Key::Escape, .. });

@@ -429,33 +429,73 @@ impl Settings {
         self.recent.truncate(RECENT_MAX);
     }
 
+    /// The office settings (one file for Word, PowerPoint and Excel) plus this app's own
+    /// recent files and open tabs.
     pub fn load() -> Settings {
-        let own = path().filter(|p| p.exists());
-        let mut s = own
-            .or_else(legacy_path)
-            .and_then(|p| std::fs::read(p).ok())
-            .and_then(|b| serde_json::from_slice::<Settings>(&b).map_err(|e| log::warn!("settings.json: {e}")).ok())
-            .unwrap_or_default();
+        let mut s = Self::load_shared().unwrap_or_default();
+        s.take_local();
         s.sanitize();
         s
+    }
+
+    fn load_shared() -> Option<Settings> {
+        let read = |p: std::path::PathBuf| {
+            std::fs::read(p).ok().and_then(|b| serde_json::from_slice::<Settings>(&b).map_err(|e| log::warn!("settings: {e}")).ok())
+        };
+        // First start after an update: this app's old file, else the Craft Suite's, seeds the shared one.
+        shared_path().filter(|p| p.exists()).and_then(read).or_else(|| path().and_then(read)).or_else(|| legacy_path().and_then(read))
+    }
+
+    fn take_local(&mut self) {
+        let local = path().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice::<Settings>(&b).ok());
+        if let Some(l) = local {
+            self.recent = l.recent;
+            self.session = l.session;
+        }
+    }
+
+    /// Another app wrote the shared file: its settings now (this app keeps its own recent files and tabs).
+    pub fn reload_shared(&mut self) {
+        if let Some(mut s) = Self::load_shared() {
+            s.recent = std::mem::take(&mut self.recent);
+            s.session = std::mem::take(&mut self.session);
+            s.sanitize();
+            *self = s;
+        }
+    }
+
+    /// When the shared file last changed (to notice another app's change).
+    pub fn shared_stamp() -> Option<std::time::SystemTime> {
+        std::fs::metadata(shared_path()?).and_then(|m| m.modified()).ok()
     }
 
     pub fn save(&self) {
         if no_prefs() {
             return;
         }
-        let Some(p) = path() else { return };
-        if let Some(dir) = p.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        match serde_json::to_vec_pretty(self) {
-            Ok(bytes) => {
-                if let Err(e) = std::fs::write(&p, bytes) {
-                    log::warn!("{}: {e}", p.display());
-                }
+        let write = |p: Option<std::path::PathBuf>, s: &Settings| {
+            let Some(p) = p else { return };
+            if let Some(dir) = p.parent() {
+                let _ = std::fs::create_dir_all(dir);
             }
-            Err(e) => log::warn!("settings: {e}"),
+            match serde_json::to_vec_pretty(s) {
+                Ok(bytes) => {
+                    if let Err(e) = std::fs::write(&p, bytes) {
+                        log::warn!("{}: {e}", p.display());
+                    }
+                }
+                Err(e) => log::warn!("settings: {e}"),
+            }
+        };
+        let mut shared = self.clone();
+        shared.recent.clear();
+        shared.session.clear();
+        // Only when something shared changed: another app's newer file stays.
+        if Self::load_shared().map_or(true, |on_disk| on_disk != shared) {
+            write(shared_path(), &shared);
         }
+        let local = Settings { recent: self.recent.clone(), session: self.session.clone(), ..Settings::default() };
+        write(path(), &local);
     }
 }
 
@@ -489,4 +529,12 @@ fn path() -> Option<std::path::PathBuf> {
 /// owner's settings port into each app the first time it runs).
 fn legacy_path() -> Option<std::path::PathBuf> {
     Some(config_dir()?.join("craft-suite").join("settings.json"))
+}
+
+/// The office settings, one file for every app (Word, PowerPoint, Excel): change one, all follow.
+fn shared_path() -> Option<std::path::PathBuf> {
+    if no_prefs() {
+        return None;
+    }
+    Some(config_dir()?.join("craft-apps").join("office.json"))
 }

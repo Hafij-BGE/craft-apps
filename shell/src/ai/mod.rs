@@ -108,6 +108,7 @@ pub struct Ai {
     #[cfg(all(unix, not(target_os = "macos")))]
     pub reader: read_aloud::Reader,
     saved: Config,
+    seen: Option<std::time::SystemTime>,
     pub keys: keys::Keys,
     pub open: bool,
     pub chats: HashMap<u64, Chat>,
@@ -135,6 +136,7 @@ impl Ai {
             #[cfg(all(unix, not(target_os = "macos")))]
             reader: read_aloud::Reader::default(),
             saved: config.clone(),
+            seen: Config::stamp(),
             config,
             keys,
             open: false,
@@ -290,7 +292,19 @@ pub fn logic(app: &mut SuiteApp, ctx: &egui::Context) {
     if ai.config != ai.saved {
         ai.config.save();
         ai.saved = ai.config.clone();
+        ai.seen = Config::stamp();
     }
+}
+
+/// Another Craft app changed Ask AI's settings (`ai.json`): take them.
+pub fn follow_file(app: &mut SuiteApp) {
+    let ai = &mut app.ai;
+    let stamp = Config::stamp();
+    if stamp != ai.seen && ai.config == ai.saved {
+        ai.config = Config::load();
+        ai.saved = ai.config.clone();
+    }
+    ai.seen = stamp;
 }
 
 /// The chat of the active tab: its id (GENERAL for Home and Settings) and kind.

@@ -1,6 +1,12 @@
 //! The tab strip: one tab per open document of this app (Settings › Document tabs turns it off,
 //! and every document then opens in a window of its own). Click shows a tab, middle-click or the
 //! cross closes it, dragging reorders, "+" opens a new document.
+//!
+//! The strip sits under each app's ribbon. The ribbon is drawn inside the app, so the shell hands
+//! the app a drawing function through the egui context ([`HOOK`]); the app calls it where the
+//! strip goes. The strip works on a copy of the tab list ([`Strip`]) and hands its actions back.
+
+use std::sync::{Arc, Mutex};
 
 use egui::{Color32, CornerRadius, Rect, Sense, Stroke, Ui, pos2, vec2};
 
@@ -9,21 +15,81 @@ use crate::tabbar::{Glyph, paint_glyph, palette};
 
 pub const STRIP_H: f32 = 34.0;
 
+/// The context key the apps read the strip's drawing function from.
+pub const HOOK: &str = "craft_apps_below_ribbon";
+pub type Hook = Arc<dyn Fn(&mut Ui) + Send + Sync>;
+
+#[derive(Clone)]
+pub struct TabInfo {
+    pub id: u64,
+    pub title: String,
+    pub dirty: bool,
+    pub path: Option<String>,
+}
+
+pub struct Strip {
+    pub tabs: Vec<TabInfo>,
+    pub active: u64,
+    pub drag: Option<u64>,
+    pub actions: Vec<Action>,
+    pub dark: bool,
+    pub min_w: f32,
+    pub max_w: f32,
+    pub close_buttons: crate::settings::CloseButtons,
+    pub middle_click_closes: bool,
+}
+
 impl SuiteApp {
-    /// The strip, above the document's own top row.
-    pub(crate) fn tab_strip(&mut self, ui: &mut Ui) {
-        let dark = crate::tabbar::is_dark(self, ui.ctx());
+    /// Gives the app this frame's strip (or none: tabs off, presenting).
+    pub(crate) fn offer_strip(&mut self, ctx: &egui::Context, on: bool) -> Option<Arc<Mutex<Strip>>> {
+        let id = egui::Id::new(HOOK);
+        if !on {
+            ctx.data_mut(|d| d.remove::<Hook>(id));
+            return None;
+        }
+        let strip = Arc::new(Mutex::new(Strip {
+            tabs: self.tabs.iter().map(|t| TabInfo { id: t.id, title: t.title(), dirty: t.dirty(), path: t.path() }).collect(),
+            active: self.active,
+            drag: self.tab_drag,
+            actions: Vec::new(),
+            dark: crate::tabbar::is_dark(self, ctx),
+            min_w: self.settings.tab_min_width,
+            max_w: self.settings.tab_max_width,
+            close_buttons: self.settings.close_buttons,
+            middle_click_closes: self.settings.middle_click_closes,
+        }));
+        let shared = strip.clone();
+        let hook: Hook = Arc::new(move |ui: &mut Ui| {
+            if let Ok(mut s) = shared.lock() {
+                s.draw(ui);
+            }
+        });
+        ctx.data_mut(|d| d.insert_temp(id, hook));
+        Some(strip)
+    }
+
+    /// Takes what the strip did this frame.
+    pub(crate) fn take_strip(&mut self, strip: Arc<Mutex<Strip>>) {
+        if let Ok(mut s) = strip.lock() {
+            self.actions.append(&mut s.actions);
+            self.tab_drag = s.drag;
+        }
+    }
+}
+
+impl Strip {
+    fn draw(&mut self, ui: &mut Ui) {
+        let dark = self.dark;
         let pal = palette(dark);
         let visuals = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
-        egui::Panel::top("craft_app_tabs").frame(egui::Frame::NONE.fill(pal.bar)).resizable(false).exact_size(STRIP_H).show(ui, |ui| {
-            *ui.visuals_mut() = visuals;
-            let full = ui.max_rect();
-            let bg = ui.interact(full, ui.id().with("tabs_bg"), Sense::click_and_drag());
-            crate::tabbar::window_drag(ui, &bg);
+        let (full, _) = ui.allocate_exact_size(vec2(ui.available_width(), STRIP_H), Sense::hover());
+        ui.painter().rect_filled(full, 0.0, pal.bar);
+        *ui.visuals_mut() = visuals;
+        {
             let ids: Vec<u64> = self.tabs.iter().map(|t| t.id).collect();
             let plus = 34.0;
             let avail = full.width() - plus - 12.0;
-            let w = (avail / ids.len().max(1) as f32).clamp(self.settings.tab_min_width, self.settings.tab_max_width);
+            let w = (avail / ids.len().max(1) as f32).clamp(self.min_w, self.max_w);
             let mut rects: Vec<(u64, Rect)> = Vec::new();
             let mut x = full.left() + 6.0;
             for id in &ids {
@@ -43,15 +109,15 @@ impl SuiteApp {
                 self.actions.push(Action::New);
             }
             self.finish_tab_drag(ui, &rects);
-        });
+        }
     }
 
     fn strip_tab(&mut self, ui: &mut Ui, id: u64, rect: Rect, pal: &crate::tabbar::Palette, dark: bool) {
-        let Some(t) = self.tab(id) else { return };
-        let (title, dirty, path) = (t.title(), t.dirty(), t.path());
+        let Some(t) = self.tabs.iter().find(|t| t.id == id) else { return };
+        let (title, dirty, path) = (t.title.clone(), t.dirty, t.path.clone());
         let active = id == self.active;
         let resp = ui.interact(rect, ui.id().with(("craft_tab", id)), Sense::click_and_drag());
-        let hovered = resp.hovered() || self.tab_drag == Some(id);
+        let hovered = resp.hovered() || self.drag == Some(id);
         let bg = if active { pal.page } else if hovered { pal.hover } else { Color32::TRANSPARENT };
         let fg = if dark { Color32::from_gray(if active { 245 } else { 200 }) } else { Color32::from_gray(if active { 20 } else { 60 }) };
         let p = ui.painter_at(rect.expand(1.0));
@@ -64,8 +130,8 @@ impl SuiteApp {
             p.line_segment([pos2(sx, rect.top() + 9.0), pos2(sx, rect.bottom() - 7.0)], Stroke::new(1.0, pal.separator));
         }
         let close_rect = Rect::from_center_size(pos2(rect.right() - 15.0, rect.center().y), vec2(20.0, 20.0));
-        let show_close = self.settings.close_buttons != crate::settings::CloseButtons::Never
-            && (self.settings.close_buttons == crate::settings::CloseButtons::Always || active || hovered);
+        let show_close = self.close_buttons != crate::settings::CloseButtons::Never
+            && (self.close_buttons == crate::settings::CloseButtons::Always || active || hovered);
         let right = if show_close || dirty { close_rect.left() - 4.0 } else { rect.right() - 8.0 };
         let left = rect.left() + 12.0;
         let mut job = egui::text::LayoutJob::single_section(title.clone(), egui::TextFormat::simple(egui::FontId::proportional(13.0), fg));
@@ -87,19 +153,19 @@ impl SuiteApp {
         } else if dirty {
             p.circle_filled(close_rect.center(), 4.0, fg);
         }
-        if close_clicked || (resp.middle_clicked() && self.settings.middle_click_closes) {
+        if close_clicked || (resp.middle_clicked() && self.middle_click_closes) {
             self.actions.push(Action::Close(id));
         } else if resp.clicked() {
             self.actions.push(Action::Activate(id));
         }
         if resp.drag_started() {
-            self.tab_drag = Some(id);
+            self.drag = Some(id);
         }
         let tip = match &path {
             Some(p) => format!("{title}{}\n{p}", if dirty { " (unsaved)" } else { "" }),
             None => format!("{title}{}", if dirty { " (unsaved)" } else { "" }),
         };
-        let resp = if self.tab_drag.is_none() { resp.on_hover_text(tip) } else { resp };
+        let resp = if self.drag.is_none() { resp.on_hover_text(tip) } else { resp };
         resp.context_menu(|ui| {
             if ui.button("Close").clicked() {
                 self.actions.push(Action::Close(id));
@@ -131,12 +197,12 @@ impl SuiteApp {
 
     /// Dropping a dragged tab on another one moves it there.
     fn finish_tab_drag(&mut self, ui: &Ui, rects: &[(u64, Rect)]) {
-        let Some(id) = self.tab_drag else { return };
+        let Some(id) = self.drag else { return };
         if ui.input(|i| i.pointer.any_down()) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
             return;
         }
-        self.tab_drag = None;
+        self.drag = None;
         let Some(pos) = ui.input(|i| i.pointer.interact_pos()) else { return };
         if let Some((target, rect)) = rects.iter().find(|(t, r)| *t != id && r.expand2(vec2(1.0, 40.0)).contains(pos)) {
             self.actions.push(Action::MoveTo { id, target: *target, after: pos.x > rect.center().x });
