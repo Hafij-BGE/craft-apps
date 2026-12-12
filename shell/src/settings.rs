@@ -314,18 +314,10 @@ pub struct Settings {
     pub ctrl_n_new_tab: bool,
     /// A bar over a document whose fonts aren't installed, offering to install them (src/fontbar.rs).
     pub font_notice: bool,
-    /// The private repository a missing font is fetched from first (src/fontsrc.rs); the token is in the keyring.
-    pub font_source: String,
-    /// Fetch a missing font from the font source by itself, without asking.
-    pub font_source_auto: bool,
-    /// Install every font of the source into this user's font folder, once, when an app first starts with a token.
-    pub font_source_install_all: bool,
-    /// That install finished (so no app does it again).
-    pub font_source_all_done: bool,
-    /// The user accepted the warning about Microsoft's fonts (src/fontsrc.rs `NOTICE`): the source is used only after that.
+    /// The last link typed under Extra fonts.
+    pub font_link: String,
+    /// The user accepted the warning about Microsoft's fonts (src/fontimport.rs `NOTICE`): importing is on only after that.
     pub font_source_consent: bool,
-    /// The user said no to it: the source stays off and isn't asked about again.
-    pub font_source_declined: bool,
     /// The introduction (src/intro.rs) was shown; it opens on the first start until then.
     pub intro_seen: bool,
 
@@ -380,12 +372,8 @@ impl Default for Settings {
             reuse_blank_tab: true,
             doc_tabs: true,
             font_notice: true,
-            font_source: crate::fontsrc::DEFAULT_REPO.to_string(),
-            font_source_auto: true,
-            font_source_install_all: true,
-            font_source_all_done: false,
+            font_link: String::new(),
             font_source_consent: false,
-            font_source_declined: false,
             intro_seen: false,
             restore_tabs: true,
             single_window: true,

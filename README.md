@@ -35,10 +35,9 @@ Created by Md. Hafijur Rahman.
 ./scripts/release.sh 1.1      # version, tag, Linux .deb and Windows installers, all built on GitHub
 ```
 
-### The font source (Microsoft fonts)
+### Extra fonts
 
-Apps can fetch missing fonts from a **private** repository of the owner's own Windows fonts. Those fonts are
-Microsoft's and protected by copyright: they are not in this repository, not in any release, and never will be.
-Public builds carry no access to them. The apps ask every user to accept a warning (use on your own
-responsibility) before the source is ever used. `./scripts/set-font-token.sh` stores the owner's read-only
-token outside the repository, for builds the owner makes for themselves.
+The apps bring free fonts only. Settings has **Extra fonts**: paste a link (a Google Drive share link or a direct
+link to a zip) or import a zip file, and its fonts go into the shared font folder, never twice. No font and no
+access to any font is in this repository or in any release; a user asks the developer for a link. Every user
+accepts a notice first (import on your own responsibility).

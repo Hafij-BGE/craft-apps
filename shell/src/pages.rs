@@ -166,76 +166,48 @@ impl SuiteApp {
                         ui.end_row();
                     });
                 });
-                #[cfg(feature = "ai")]
                 card(
                     ui,
                     &pal,
-                    "Font source",
-                    "A private GitHub repository that holds your fonts (a missing font is fetched from it first). It is read with a token you type once: kept in the system keyring or a private file, never in the app.",
+                    "Extra fonts",
+                    "Need more fonts, for example Microsoft's? Ask the developer for a link or a zip file. The fonts go into your font folder, shared by all the apps. A font you already have is not added again.",
                     |ui| {
-                        grid(ui, "fontsrc", |ui| {
-                            ui.label("Notice");
-                            ui.vertical(|ui| {
-                                ui.label(RichText::new(crate::fontsrc::NOTICE).size(12.5));
-                                let mut agreed = self.settings.font_source_consent;
-                                if ui.checkbox(&mut agreed, "I understand: use them on my own responsibility").changed() {
-                                    self.settings.font_source_consent = agreed;
-                                    self.settings.font_source_declined = !agreed;
+                        ui.label(RichText::new(crate::fontimport::NOTICE).size(12.5));
+                        let mut agreed = self.settings.font_source_consent;
+                        if ui.checkbox(&mut agreed, "I understand: import on my own responsibility").changed() {
+                            self.settings.font_source_consent = agreed;
+                        }
+                        ui.add_space(8.0);
+                        let (running, step, done, total, result) = {
+                            let p = self.font_progress.lock().unwrap_or_else(|e| e.into_inner());
+                            (p.running, p.step.clone(), p.done, p.total, p.result.clone())
+                        };
+                        let can = self.settings.font_source_consent && !running;
+                        grid(ui, "extrafonts", |ui| {
+                            ui.label("Link");
+                            ui.add(egui::TextEdit::singleline(&mut self.settings.font_link).hint_text("https://drive.google.com/file/d/…").desired_width(320.0));
+                            ui.end_row();
+                            ui.label("");
+                            ui.horizontal(|ui| {
+                                if ui.add_enabled(can && !self.settings.font_link.trim().is_empty(), egui::Button::new("Download and install")).clicked() {
+                                    crate::fontimport::start(crate::fontimport::Input::Link(self.settings.font_link.clone()), self.font_progress.clone());
                                 }
-                            });
-                            ui.end_row();
-                            ui.label("Repository");
-                            ui.text_edit_singleline(&mut self.settings.font_source);
-                            ui.end_row();
-                            ui.label("Token");
-                            let saved = self.ai.keys.get(crate::fontsrc::KEY_NAME).map(str::to_string);
-                            ui.horizontal(|ui| match saved {
-                                Some(t) => {
-                                    ui.label(format!("✓ saved ({})", crate::ai::keys::masked(&t)));
-                                    if ui.button("Remove").clicked() {
-                                        self.ai.keys.remove(crate::fontsrc::KEY_NAME);
-                                    }
-                                }
-                                None => {
-                                    if crate::fontsrc::built_in_token().is_some() {
-                                        ui.label("✓ built into this app");
-                                    }
-                                    ui.add(egui::TextEdit::singleline(&mut self.font_token_edit).password(true).hint_text("read-only token"));
-                                    if ui.add_enabled(!self.font_token_edit.trim().is_empty(), egui::Button::new("Save")).clicked() {
-                                        let t = std::mem::take(&mut self.font_token_edit);
-                                        self.ai.keys.set(crate::fontsrc::KEY_NAME, &t);
-                                    }
-                                }
-                            });
-                            ui.end_row();
-                            ui.label("Missing fonts");
-                            ui.checkbox(&mut self.settings.font_source_auto, "Fetch a missing font from the source by itself");
-                            ui.end_row();
-                            ui.label("All fonts");
-                            ui.vertical(|ui| {
-                                ui.checkbox(&mut self.settings.font_source_install_all, "Install every font from the source when an app first starts");
-                                let token = self.ai.keys.get(crate::fontsrc::KEY_NAME).map(str::to_string).or_else(crate::fontsrc::built_in_token).unwrap_or_default();
-                                let src = if self.settings.font_source_consent { crate::fontsrc::Source::new(&self.settings.font_source, &token) } else { None };
-                                let (running, done, total, result) = {
-                                    let p = self.font_progress.lock().unwrap_or_else(|e| e.into_inner());
-                                    (p.running, p.done, p.total, p.result.clone())
-                                };
-                                let label = if running { format!("Installing… {done} of {total}") } else { "Install all fonts from the source".to_string() };
-                                if ui.add_enabled(src.is_some() && !running, egui::Button::new(label)).clicked()
-                                    && let Some(src) = src
+                                if ui.add_enabled(can, egui::Button::new("Import a zip file…")).clicked()
+                                    && let Some(path) = rfd::FileDialog::new().set_title("Import fonts from a zip file").add_filter("Zip file", &["zip"]).pick_file()
                                 {
-                                    crate::fontsrc::start_install_all(src, self.font_progress.clone());
-                                }
-                                if running {
-                                    ui.ctx().request_repaint_after(std::time::Duration::from_millis(400));
-                                }
-                                if let Some((text, ok)) = result {
-                                    let color = if ok { egui::Color32::from_rgb(24, 128, 56) } else { egui::Color32::from_rgb(217, 48, 37) };
-                                    ui.label(RichText::new(text).size(12.5).color(color));
+                                    crate::fontimport::start(crate::fontimport::Input::Zip(path), self.font_progress.clone());
                                 }
                             });
                             ui.end_row();
                         });
+                        if running {
+                            ui.label(format!("{} {done} of {total}", step));
+                            ui.ctx().request_repaint_after(std::time::Duration::from_millis(400));
+                        }
+                        if let Some((text, ok)) = result {
+                            let color = if ok { egui::Color32::from_rgb(24, 128, 56) } else { egui::Color32::from_rgb(217, 48, 37) };
+                            ui.label(RichText::new(text).size(12.5).color(color));
+                        }
                     },
                 );
                 #[cfg(feature = "ai")]

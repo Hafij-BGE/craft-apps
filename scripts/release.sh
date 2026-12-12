@@ -7,8 +7,6 @@ cd "$(dirname "$0")/.."
 v="${1:?usage: scripts/release.sh <version, like 1.1>}"
 REPO="${CRAFT_APPS_REPO:-Hafij-BGE/craft-apps}"
 export GH_TOKEN="${GH_TOKEN:-$(gh auth token -u Hafij-BGE)}"
-# Public builds (this release) carry NO font token: the Microsoft fonts stay closed. The token goes only
-# into builds you make for yourself (packaging/build-deb.sh reads ~/.config/craft-apps/font-token.sealed).
 [ "$(git branch --show-current)" = main ] || { echo "Run this on main."; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first."; exit 1; }
 echo "$v" > VERSION

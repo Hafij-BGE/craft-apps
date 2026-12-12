@@ -26,7 +26,6 @@ jobs:
         shell: bash
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
-      CRAFT_FONT_SOURCE_SEALED: ${{ secrets.CRAFT_FONT_SOURCE_SEALED }}
     steps:
       - uses: actions/checkout@v4
         with:
