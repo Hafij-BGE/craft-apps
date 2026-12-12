@@ -26,7 +26,8 @@ pub fn bar_button(app: &mut SuiteApp, ui: &mut Ui, size: egui::Vec2) {
         return;
     }
     let (_, mut slot) = ui.allocate_space(size);
-    #[cfg(all(unix, not(target_os = "macos")))]
+    // Word has its own Read aloud button in the title bar (fix 18): no second one here.
+    #[cfg(all(unix, not(target_os = "macos"), not(feature = "word")))]
     {
         // Read aloud: the selection, with the Piper voice (Ctrl+Shift+U); Stop while it reads.
         let (read, rest) = slot.split_left_right_at_x(slot.left() + 32.0);
@@ -111,8 +112,8 @@ fn icon_button(ui: &mut egui::Ui, label: &str, strong: bool, icon: fn(&egui::Pai
 }
 
 /// The width the bar button takes.
-/// Ask AI (84) and, on Linux, the Read aloud button beside it (32).
-pub const BUTTON_W: f32 = if cfg!(all(unix, not(target_os = "macos"))) { 116.0 } else { 84.0 };
+/// Ask AI (84) and, on Linux outside Word, the Read aloud button beside it (32).
+pub const BUTTON_W: f32 = if cfg!(all(unix, not(target_os = "macos"), not(feature = "word"))) { 116.0 } else { 84.0 };
 
 fn suggestions(kind: Kind) -> &'static [&'static str] {
     match kind {
