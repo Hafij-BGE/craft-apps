@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to add the files to (empty: only build)
+        description: "Release tag to add the files to (empty means only build)"
         required: false
         default: ""
 
