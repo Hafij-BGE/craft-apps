@@ -1007,6 +1007,7 @@ impl eframe::App for SuiteApp {
                     self.window_scroll = ctx.input(|i| i.smooth_scroll_delta);
                     ctx.input_mut(|i| {
                         i.smooth_scroll_delta = egui::Vec2::ZERO;
+                        i.events.retain(|e| !matches!(e, egui::Event::MouseWheel { .. }));
                     });
                 }
             }

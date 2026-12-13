@@ -46,19 +46,79 @@ impl SuiteApp {
         if !self.settings_open {
             return;
         }
+        const ACCENT: egui::Color32 = egui::Color32::from_rgb(59, 91, 219);
         let dark = crate::tabbar::is_dark(self, ctx);
         let pal = crate::tabbar::palette(dark);
-        let mut open = true;
         // Draw in the theme the cards use, whatever the document's own style is.
         let mut style = (*ctx.global_style()).clone();
         style.visuals = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
-        let wr = egui::Window::new("Office settings").open(&mut open).collapsible(false).default_size([640.0, 620.0]).frame(egui::Frame::window(&style)).show(ctx, |ui| {
+        let screen = ctx.content_rect();
+        self.settings_rect = Some(screen);
+        let mut pages: Vec<&str> = vec!["Overview", "Window and theme", "You and your files", "Fonts"];
+        #[cfg(feature = "ai")]
+        pages.push("Ask AI");
+        pages.push("About");
+        let page_id = egui::Id::new("craft_settings_page");
+        let mut page: usize = ctx.data_mut(|d| d.get_temp(page_id)).unwrap_or(0).min(pages.len() - 1);
+        let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !egui::Popup::is_any_open(ctx);
+        let wheel = self.window_scroll;
+        egui::Area::new(egui::Id::new("craft_settings_full")).order(egui::Order::Foreground).fixed_pos(screen.min).constrain(false).show(ctx, |ui| {
             *ui.visuals_mut() = style.visuals.clone();
-            let wheel = self.window_scroll;
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                if wheel != egui::Vec2::ZERO {
-                    ui.scroll_with_delta(wheel);
+            ui.set_clip_rect(screen);
+            // Covers the app: nothing behind it gets a click.
+            ui.allocate_rect(screen, egui::Sense::click_and_drag());
+            ui.painter().rect_filled(screen, 0.0, pal.page);
+            let top = egui::Rect::from_min_size(screen.min, vec2(screen.width(), 60.0));
+            let side = egui::Rect::from_min_max(egui::pos2(screen.min.x, top.max.y), egui::pos2(screen.min.x + 250.0, screen.max.y));
+            let body = egui::Rect::from_min_max(egui::pos2(side.max.x, top.max.y), screen.max);
+            ui.painter().rect_filled(top, 0.0, pal.card);
+            ui.painter().rect_filled(side, 0.0, pal.card.gamma_multiply(0.6));
+            ui.painter().hline(screen.x_range(), top.max.y, Stroke::new(1.0, pal.border));
+            ui.painter().vline(side.max.x, side.y_range(), Stroke::new(1.0, pal.border));
+            // Top bar: title and close.
+            ui.scope_builder(egui::UiBuilder::new().max_rect(top.shrink2(vec2(24.0, 0.0))), |ui| {
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.label(RichText::new("Settings").size(22.0).strong());
+                    ui.label(RichText::new(format!("{} · shared by Word, PowerPoint and Excel", crate::kind::Kind::THIS.app_name())).weak());
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let x = egui::Button::new(RichText::new("Close").size(14.0).strong()).corner_radius(10).min_size(vec2(84.0, 34.0));
+                        if ui.add(x).on_hover_text("Esc").clicked() {
+                            close = true;
+                        }
+                    });
+                });
+            });
+            // Sidebar: one row per page.
+            ui.scope_builder(egui::UiBuilder::new().max_rect(side.shrink2(vec2(14.0, 16.0))), |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                for (i, name) in pages.iter().enumerate() {
+                    let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), egui::Sense::click());
+                    let on = i == page;
+                    if on {
+                        ui.painter().rect_filled(rect, 10.0, ACCENT.gamma_multiply(0.16));
+                    } else if r.hovered() {
+                        ui.painter().rect_filled(rect, 10.0, ui.visuals().text_color().gamma_multiply(0.07));
+                    }
+                    let color = if on { ACCENT } else { ui.visuals().text_color() };
+                    let font = egui::FontId::proportional(15.0);
+                    ui.painter().text(rect.left_center() + vec2(14.0, 0.0), egui::Align2::LEFT_CENTER, name, font, color);
+                    if r.clicked() {
+                        page = i;
+                    }
                 }
+            });
+            // Content: one page, in a centred column.
+            let col_w = body.width().min(780.0) - 64.0;
+            let col = egui::Rect::from_min_size(egui::pos2(body.center().x - col_w / 2.0, body.min.y), vec2(col_w, body.height()));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(col), |ui| {
+                egui::ScrollArea::vertical().id_salt(("craft_settings_scroll", page)).auto_shrink([false, false]).show(ui, |ui| {
+                    if wheel != egui::Vec2::ZERO {
+                        ui.scroll_with_delta(wheel);
+                    }
+                    ui.add_space(24.0);
+                    ui.label(RichText::new(pages[page]).size(28.0).strong());
+                    match pages[page] {
+                        "Overview" => {
                 card(
                     ui,
                     &pal,
@@ -86,6 +146,8 @@ impl SuiteApp {
                         });
                     },
                 );
+                        }
+                        "Window and theme" => {
                 card(ui, &pal, "Window", "", |ui| {
                     grid(ui, "window", |ui| {
                         let s = &mut self.settings;
@@ -144,6 +206,8 @@ impl SuiteApp {
                         ui.end_row();
                     });
                 });
+                        }
+                        "You and your files" => {
                 card(ui, &pal, "You and your files", "Empty or \"app's own\" leaves the app's own choice.", |ui| {
                     grid(ui, "you", |ui| {
                         let s = &mut self.settings;
@@ -179,6 +243,8 @@ impl SuiteApp {
                         ui.end_row();
                     });
                 });
+                        }
+                        "Fonts" => {
                 card(
                     ui,
                     &pal,
@@ -223,8 +289,12 @@ impl SuiteApp {
                         }
                     },
                 );
+                        }
+                        "Ask AI" => {
                 #[cfg(feature = "ai")]
                 crate::ai::settings_card(self, ui, &pal);
+                        }
+                        _ => {
                 card(ui, &pal, "About and updates", "", |ui| {
                     ui.label(format!("{} {}", crate::kind::Kind::THIS.app_name(), crate::update::installed_version()));
                     ui.label(format!("Developed by {}", crate::CREATOR));
@@ -240,10 +310,14 @@ impl SuiteApp {
                     });
                     ui.checkbox(&mut self.settings.check_updates_on_start, "Check for updates at start");
                 });
+                        }
+                    }
+                    ui.add_space(40.0);
+                });
             });
         });
-        self.settings_rect = wr.map(|r| r.response.rect);
-        if !open {
+        ctx.data_mut(|d| d.insert_temp(page_id, page));
+        if close {
             self.settings_open = false;
         }
     }

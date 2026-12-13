@@ -2,6 +2,11 @@
 
 Newest first. A heading is `## <version> · <date>`; each line starts with New, Improved, Fixed or Removed. Each release's notes on GitHub show its own entry and the two before it.
 
+## 1.5 · 2026-12-13
+
+- Improved: **Settings** is now a full-screen page with a side menu (Overview, Window and theme, You and your files, Fonts, Ask AI, About). Close it with the Close button or Esc.
+- Fixed: scrolling (or zooming with Ctrl + wheel) in Settings no longer moves the document behind it.
+
 ## 1.4 · 2026-12-13
 
 - Fixed: the **Settings** button in Word's title bar no longer sits under the Discord button.
