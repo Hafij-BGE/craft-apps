@@ -1,5 +1,5 @@
-//! "What's new": a card shown once after an update, with this version's changelog and the two
-//! before it. The text is CHANGELOG.md, built into the app.
+//! "What's new": a card shown once after an update (and from Office settings), with the last four
+//! releases. The text is CHANGELOG.md, built into the app.
 
 use eframe::egui::{self, Align, Color32, FontId, Layout, RichText, Stroke, text::LayoutJob};
 
@@ -7,21 +7,44 @@ use crate::app::SuiteApp;
 
 const CHANGELOG: &str = include_str!("../../CHANGELOG.md");
 const ACCENT: Color32 = Color32::from_rgb(59, 91, 219);
+const NEW_RED: Color32 = Color32::from_rgb(229, 57, 53);
+/// How long the newest release's changes carry the NEW tag.
+const NEW_FOR_SECS: u64 = 3 * 24 * 3600;
+const SHOWN: usize = 4;
 
-/// One version's notes: its number and its bullet lines.
-pub struct Entry {
-    pub version: String,
-    pub lines: Vec<String>,
+/// One change line: its label (New, Improved, Fixed, Removed) and text.
+pub struct Change {
+    pub kind: String,
+    pub text: String,
 }
 
-/// The changelog's entries, newest first (`## <version>` headings, `- ` bullets).
+/// One release: version, date and changes.
+pub struct Entry {
+    pub version: String,
+    pub date: String,
+    pub changes: Vec<Change>,
+}
+
+/// The changelog's entries, newest first (`## <version> · <date>` headings, `- Kind: text` bullets).
 pub fn entries() -> Vec<Entry> {
     let mut out: Vec<Entry> = Vec::new();
     for line in CHANGELOG.lines() {
-        if let Some(v) = line.strip_prefix("## ") {
-            out.push(Entry { version: v.trim().to_string(), lines: Vec::new() });
+        if let Some(h) = line.strip_prefix("## ") {
+            let mut parts = h.splitn(2, '·');
+            let version = parts.next().unwrap_or_default().trim().to_string();
+            let date = parts.next().unwrap_or_default().trim().to_string();
+            out.push(Entry { version, date, changes: Vec::new() });
         } else if let (Some(text), Some(e)) = (line.trim_start().strip_prefix("- "), out.last_mut()) {
-            e.lines.push(text.trim().to_string());
+            let text = text.trim();
+            let (kind, rest) = match text.split_once(':') {
+                Some((k, r)) if ["New", "Improved", "Fixed", "Removed"].contains(&k) => (k, r.trim()),
+                _ => ("New", text),
+            };
+            let mut rest = rest.to_string();
+            if let Some(c) = rest.get(..1) {
+                rest.replace_range(..1, &c.to_uppercase());
+            }
+            e.changes.push(Change { kind: kind.to_string(), text: rest });
         }
     }
     out
@@ -32,22 +55,51 @@ pub fn current_version() -> String {
     crate::update::installed_version().split_whitespace().next().unwrap_or_default().to_string()
 }
 
-/// A bullet line as one wrapping label: `**bold**` parts in the accent colour.
-fn bullet(ui: &mut egui::Ui, text: &str) {
-    let normal = ui.visuals().text_color();
-    let font = FontId::proportional(14.5);
-    let mut job = LayoutJob::default();
-    job.wrap.max_width = ui.available_width();
-    job.append("•  ", 0.0, egui::TextFormat { font_id: font.clone(), color: ACCENT, ..Default::default() });
-    for (i, part) in text.split("**").enumerate() {
-        if part.is_empty() {
-            continue;
-        }
-        let color = if i % 2 == 1 { ACCENT } else { normal };
-        job.append(part, 0.0, egui::TextFormat { font_id: font.clone(), color, ..Default::default() });
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn kind_color(kind: &str) -> Color32 {
+    match kind {
+        "New" => Color32::from_rgb(46, 160, 90),
+        "Improved" => ACCENT,
+        "Fixed" => Color32::from_rgb(214, 128, 20),
+        _ => Color32::from_rgb(130, 135, 150),
     }
-    ui.add(egui::Label::new(job));
-    ui.add_space(4.0);
+}
+
+/// A small rounded label.
+fn pill(ui: &mut egui::Ui, text: &str, fill: Color32, size: f32) {
+    egui::Frame::NONE.fill(fill).corner_radius(8).inner_margin(egui::Margin::symmetric(7, 2)).show(ui, |ui| {
+        ui.label(RichText::new(text).color(Color32::WHITE).size(size).strong());
+    });
+}
+
+/// One change: [NEW] [kind] text, the text wrapping beside the labels; `**bold**` in the accent colour.
+fn change_row(ui: &mut egui::Ui, c: &Change, tag_new: bool) {
+    let normal = ui.visuals().text_color();
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        if tag_new {
+            pill(ui, "NEW", NEW_RED, 10.5);
+        }
+        let kind = kind_color(&c.kind);
+        egui::Frame::NONE.fill(kind.gamma_multiply(0.16)).corner_radius(8).inner_margin(egui::Margin::symmetric(7, 2)).show(ui, |ui| {
+            ui.label(RichText::new(&c.kind).color(kind).size(11.5).strong());
+        });
+        let font = FontId::proportional(14.0);
+        let mut job = LayoutJob::default();
+        job.wrap.max_width = ui.available_width();
+        for (i, part) in c.text.split("**").enumerate() {
+            if part.is_empty() {
+                continue;
+            }
+            let color = if i % 2 == 1 { ACCENT } else { normal };
+            job.append(part, 0.0, egui::TextFormat { font_id: font.clone(), color, ..Default::default() });
+        }
+        ui.add(egui::Label::new(job));
+    });
+    ui.add_space(5.0);
 }
 
 impl SuiteApp {
@@ -56,18 +108,21 @@ impl SuiteApp {
             return;
         }
         let cur = current_version();
+        let first_time = self.settings.last_seen_version != cur;
         // Another app of the suite already showed it (the setting is shared).
-        if self.settings.last_seen_version == cur {
+        if !first_time && !self.whatsnew_manual {
             self.whatsnew_open = false;
             return;
         }
         let all = entries();
         let start = all.iter().position(|e| e.version == cur).unwrap_or(0);
-        let shown: Vec<&Entry> = all.iter().skip(start).take(3).collect();
+        let shown: Vec<&Entry> = all.iter().skip(start).take(SHOWN).collect();
         if shown.is_empty() {
             self.whatsnew_open = false;
+            self.whatsnew_manual = false;
             return;
         }
+        let tags = first_time || now_secs().saturating_sub(self.settings.version_seen_at) < NEW_FOR_SECS;
         let dark = crate::tabbar::is_dark(self, ctx);
         let pal = crate::tabbar::palette(dark);
         let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape));
@@ -78,34 +133,33 @@ impl SuiteApp {
             .inner_margin(26)
             .shadow(egui::Shadow { offset: [0, 10], blur: 36, spread: 0, color: Color32::from_black_alpha(80) });
         egui::Window::new("whats_new").title_bar(false).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).frame(frame).show(ctx, |ui| {
-            ui.set_width(440.0);
+            ui.set_width(480.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new("What's new").size(26.0).strong());
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    egui::Frame::NONE.fill(ACCENT).corner_radius(11).inner_margin(egui::Margin::symmetric(11, 4)).show(ui, |ui| {
-                        ui.label(RichText::new(format!("v{cur}")).color(Color32::WHITE).size(13.0).strong());
-                    });
+                    pill(ui, &format!("v{cur}"), ACCENT, 13.0);
                 });
             });
-            ui.label(RichText::new("Word, PowerPoint and Excel were updated.").weak());
+            ui.label(RichText::new("Word, PowerPoint and Excel").weak());
             ui.add_space(14.0);
-            egui::ScrollArea::vertical().max_height(320.0).auto_shrink([false, true]).show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(380.0).auto_shrink([false, true]).show(ui, |ui| {
+                ui.set_width(ui.available_width());
                 for (n, e) in shown.iter().enumerate() {
-                    if n == 0 {
-                        for l in &e.lines {
-                            bullet(ui, l);
-                        }
-                    } else {
-                        ui.add_space(6.0);
-                        egui::CollapsingHeader::new(RichText::new(format!("Version {}", e.version)).strong()).id_salt(("whats_new_old", n)).default_open(false).show(ui, |ui| {
-                            for l in &e.lines {
-                                bullet(ui, l);
+                    let card = egui::Frame::NONE.fill(if n == 0 { ACCENT.gamma_multiply(0.07) } else { pal.card }).stroke(Stroke::new(1.0, pal.border)).corner_radius(12).inner_margin(14);
+                    card.show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        let head = RichText::new(format!("{}   {}", e.version, e.date)).size(15.0).strong();
+                        egui::CollapsingHeader::new(head).id_salt(("whats_new_rel", n)).default_open(n == 0).show(ui, |ui| {
+                            ui.add_space(4.0);
+                            for c in &e.changes {
+                                change_row(ui, c, n == 0 && tags);
                             }
                         });
-                    }
+                    });
+                    ui.add_space(8.0);
                 }
             });
-            ui.add_space(18.0);
+            ui.add_space(12.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let ok = egui::Button::new(RichText::new("Got it").color(Color32::WHITE).size(15.0).strong()).fill(ACCENT).corner_radius(10).min_size(egui::vec2(110.0, 38.0));
                 if ui.add(ok).clicked() {
@@ -114,9 +168,13 @@ impl SuiteApp {
             });
         });
         if close {
-            self.settings.last_seen_version = cur;
             self.whatsnew_open = false;
-            self.save_settings();
+            self.whatsnew_manual = false;
+            if first_time {
+                self.settings.last_seen_version = cur;
+                self.settings.version_seen_at = now_secs();
+                self.save_settings();
+            }
         }
     }
 }

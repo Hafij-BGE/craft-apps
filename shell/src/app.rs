@@ -104,6 +104,11 @@ pub struct SuiteApp {
     pub settings_open: bool,
     /// The "What's new" card (src/whatsnew.rs) is showing.
     pub whatsnew_open: bool,
+    /// Opened by hand (Office settings): shown even when this version was already seen.
+    pub whatsnew_manual: bool,
+    /// Where the Office settings window was last drawn, and the wheel scroll taken from the document under it.
+    pub settings_rect: Option<egui::Rect>,
+    pub window_scroll: egui::Vec2,
     pointer: Option<egui::Pos2>,
     pending_resize: Option<egui::ResizeDirection>,
     decorations_sent: Option<bool>,
@@ -201,6 +206,9 @@ impl SuiteApp {
             read_toggle: false,
             settings_open: false,
             whatsnew_open,
+            whatsnew_manual: false,
+            settings_rect: None,
+            window_scroll: egui::Vec2::ZERO,
             pointer: None,
             pending_resize: None,
             decorations_sent: None,
@@ -991,6 +999,18 @@ impl eframe::App for SuiteApp {
         }
         #[cfg(feature = "ai")]
         crate::ai::float_bar(self, &ctx);
+        // Wheel over the Office settings window scrolls only that window, not the page under it.
+        self.window_scroll = egui::Vec2::ZERO;
+        if self.settings_open {
+            if let Some(r) = self.settings_rect {
+                if ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| r.contains(p)) {
+                    self.window_scroll = ctx.input(|i| i.smooth_scroll_delta);
+                    ctx.input_mut(|i| {
+                        i.smooth_scroll_delta = egui::Vec2::ZERO;
+                    });
+                }
+            }
+        }
         #[cfg(all(feature = "ai", unix, not(target_os = "macos")))]
         if std::mem::take(&mut self.read_toggle) {
             crate::ai::toggle_read(self, &ctx);
@@ -1001,7 +1021,7 @@ impl eframe::App for SuiteApp {
         let strip = self.offer_strip(&ctx, self.settings.doc_tabs && !presenting);
         let ai_w = self.ai_button_w();
         let controls = self.integrated() && !presenting;
-        let end = if presenting { 0.0 } else { ai_w + if controls { crate::tabbar::WINDOW_CONTROLS_W } else { 0.0 } };
+        let end = if presenting { 0.0 } else { ai_w + SETTINGS_W + if controls { crate::tabbar::WINDOW_CONTROLS_W } else { 0.0 } };
         // An app without a top row of its own gets a slim one for the buttons.
         if !presenting && !in_app_title && (controls || ai_w > 0.0) {
             self.slim_title_row(ui);

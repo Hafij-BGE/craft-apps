@@ -49,8 +49,16 @@ impl SuiteApp {
         let dark = crate::tabbar::is_dark(self, ctx);
         let pal = crate::tabbar::palette(dark);
         let mut open = true;
-        egui::Window::new("Office settings").open(&mut open).collapsible(false).default_size([640.0, 620.0]).show(ctx, |ui| {
+        // Draw in the theme the cards use, whatever the document's own style is.
+        let mut style = (*ctx.global_style()).clone();
+        style.visuals = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
+        let wr = egui::Window::new("Office settings").open(&mut open).collapsible(false).default_size([640.0, 620.0]).frame(egui::Frame::window(&style)).show(ctx, |ui| {
+            *ui.visuals_mut() = style.visuals.clone();
+            let wheel = self.window_scroll;
             egui::ScrollArea::vertical().show(ui, |ui| {
+                if wheel != egui::Vec2::ZERO {
+                    ui.scroll_with_delta(wheel);
+                }
                 card(
                     ui,
                     &pal,
@@ -63,6 +71,11 @@ impl SuiteApp {
                         ui.add_space(6.0);
                         ui.label(RichText::new("What stays with each app").strong());
                         ui.label("The recent files and the tabs open when the app last closed.");
+                        ui.add_space(6.0);
+                        if ui.button("What's new").clicked() {
+                            self.whatsnew_open = true;
+                            self.whatsnew_manual = true;
+                        }
                         ui.add_space(6.0);
                         ui.horizontal_wrapped(|ui| {
                             ui.label(RichText::new("Saved in").weak());
@@ -229,6 +242,7 @@ impl SuiteApp {
                 });
             });
         });
+        self.settings_rect = wr.map(|r| r.response.rect);
         if !open {
             self.settings_open = false;
         }

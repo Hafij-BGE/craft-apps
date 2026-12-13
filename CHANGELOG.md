@@ -1,24 +1,31 @@
 # Changelog
 
-Newest first. Each release's notes on GitHub show its own entry and the two before it.
+Newest first. A heading is `## <version> · <date>`; each line starts with New, Improved, Fixed or Removed. Each release's notes on GitHub show its own entry and the two before it.
 
-## 1.3
+## 1.4 · 2026-12-13
 
-- A **What's new** card shows once after an update, with this version's changes and the two before it. Close it with Got it or Esc; it shows only once for all three apps.
-- Every release now has a changelog, here and on its GitHub page.
+- Fixed: the **Settings** button in Word's title bar no longer sits under the Discord button.
+- Fixed: the Office settings window is readable in every theme.
+- New: **What's new** is also in Office settings, and each change of the newest release has a red NEW tag for 3 days.
+- Fixed: scrolling in the Office settings window no longer scrolls the document behind it.
 
-## 1.2
+## 1.3 · 2026-12-13
 
-- Office settings is easy to reach: a **Settings** button in the title row (next to Ask AI), an **Office settings** row under Options in each app's File menu, and **Ctrl+,**. The Ask AI panel has a Settings button too.
+- New: a **What's new** card shows once after an update, with this version's changes and the two before it. Close it with Got it or Esc; it shows only once for all three apps.
+- New: every release now has a changelog, here and on its GitHub page.
 
-## 1.1
+## 1.2 · 2026-12-13
 
-- Word, PowerPoint and Excel now follow the latest upstream editors (new features and fixes from Wordcraft, Deckcraft and Gridcraft).
-- **Office settings** window shared by all three apps (what is shared, what stays per app, where the file is, Copy path).
-- **Extra fonts**: import fonts from a zip file or paste a link (a Google Drive share link works). Fonts you already have are not added again; they go into the shared font folder. You accept a notice first (import on your own responsibility).
-- Word, PowerPoint and Excel can be installed and updated from App Hub for Windows.
+- Improved: Office settings is easy to reach: a **Settings** button in the title row (next to Ask AI), an **Office settings** row under Options in each app's File menu, and **Ctrl+,**. The Ask AI panel has a Settings button too.
 
-## 1.0
+## 1.1 · 2026-12-12
 
-- First release: Word, PowerPoint and Excel as three separate apps (Linux .deb, Windows installer and zip).
-- Shared settings file for the three apps, Ask AI, tabs under the ribbon, free fonts package.
+- Improved: Word, PowerPoint and Excel now follow the latest upstream editors (new features and fixes from Wordcraft, Deckcraft and Gridcraft).
+- New: **Office settings** window shared by all three apps (what is shared, what stays per app, where the file is, Copy path).
+- New: **Extra fonts**: import fonts from a zip file or paste a link (a Google Drive share link works). Fonts you already have are not added again; they go into the shared font folder. You accept a notice first (import on your own responsibility).
+- New: Word, PowerPoint and Excel can be installed and updated from App Hub for Windows.
+
+## 1.0 · 2026-12-12
+
+- New: first release: Word, PowerPoint and Excel as three separate apps (Linux .deb, Windows installer and zip).
+- New: shared settings file for the three apps, Ask AI, tabs under the ribbon, free fonts package.
