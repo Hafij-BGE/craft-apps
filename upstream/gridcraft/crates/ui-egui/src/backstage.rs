@@ -235,6 +235,10 @@ pub fn show(app: &mut SheetApp, ui: &mut Ui) {
                 {
                     exit = nav_item(ui, Icon::Close, lang.tr("Exit"), false, nav_text, nav_sel).clicked();
                 }
+                // The suite's shared settings, under Options (it opens a window, not a page).
+                if nav_item(ui, Icon::Settings, lang.tr("Office settings"), false, nav_text, nav_sel).clicked() {
+                    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("craft_office_settings"), true));
+                }
                 for page in [Page::Options, Page::Account] {
                     if nav_item(ui, page.icon(), lang.tr(page.label()), bs.page == page, nav_text, nav_sel).clicked() {
                         out.page = Some(page);

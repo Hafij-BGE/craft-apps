@@ -113,6 +113,9 @@ pub struct SuiteApp {
     logo_shown: crate::settings::Logo,
 }
 
+/// Width of the Settings button in the title row.
+const SETTINGS_W: f32 = 70.0;
+
 /// How close to the window's edge a press resizes the window (tabs in the title bar).
 const EDGE: f32 = 6.0;
 const CORNER: f32 = 14.0;
@@ -301,6 +304,10 @@ impl SuiteApp {
     }
 
     fn apply_actions(&mut self, ctx: &egui::Context) {
+        // The "Office settings" row each app's File menu adds (under Options) leaves this flag.
+        if ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::new("craft_office_settings"))).unwrap_or(false) {
+            self.actions.push(Action::Settings);
+        }
         for action in std::mem::take(&mut self.actions) {
             match action {
                 Action::Settings => self.settings_open = true,
@@ -502,6 +509,21 @@ impl SuiteApp {
             });
             if hit {
                 self.actions.push(Action::New);
+            }
+        }
+        // Ctrl+,: Office settings (the shared settings of Word, PowerPoint and Excel).
+        {
+            let mut hit = false;
+            raw.events.retain(|e| {
+                let egui::Event::Key { key: egui::Key::Comma, pressed, modifiers, repeat, .. } = e else { return true };
+                if !(modifiers.ctrl && !modifiers.alt && !modifiers.shift) {
+                    return true;
+                }
+                hit |= *pressed && !*repeat;
+                false
+            });
+            if hit {
+                self.actions.push(Action::Settings);
             }
         }
         if self.settings.shortcuts && self.settings.doc_tabs {
@@ -1046,10 +1068,18 @@ impl SuiteApp {
         0.0
     }
 
+    /// The Settings button at the right end of the title row: Office settings (also Ctrl+,).
+    fn settings_button(&mut self, ui: &mut egui::Ui, h: f32) {
+        let r = ui.add_sized([SETTINGS_W, h], egui::Button::new(egui::RichText::new("Settings").size(13.0)).frame(false));
+        if r.on_hover_text("Office settings (Ctrl+,)").clicked() {
+            self.actions.push(Action::Settings);
+        }
+    }
+
     /// Ask AI's button and, with `controls`, minimize / maximize / close, at the right end of the
     /// app's own top row.
     fn top_right(&mut self, ctx: &egui::Context, area: egui::Rect, h: f32, controls: bool) {
-        let w = self.ai_button_w() + if controls { crate::tabbar::WINDOW_CONTROLS_W } else { 0.0 };
+        let w = self.ai_button_w() + SETTINGS_W + if controls { crate::tabbar::WINDOW_CONTROLS_W } else { 0.0 };
         egui::Area::new(egui::Id::new("craft_app_top_right"))
             .order(egui::Order::Middle)
             .fixed_pos(egui::pos2(area.max.x - w, area.min.y))
@@ -1062,6 +1092,7 @@ impl SuiteApp {
                         }
                         #[cfg(feature = "ai")]
                         crate::ai::bar_button(self, ui, egui::vec2(crate::ai::BUTTON_W, h));
+                        self.settings_button(ui, h);
                     });
                 });
             });
@@ -1091,6 +1122,7 @@ impl SuiteApp {
                         }
                         #[cfg(feature = "ai")]
                         crate::ai::bar_button(self, ui, egui::vec2(crate::ai::BUTTON_W, H));
+                        self.settings_button(ui, H);
                     });
                 });
             });

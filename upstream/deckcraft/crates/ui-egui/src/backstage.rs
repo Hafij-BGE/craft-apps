@@ -120,6 +120,8 @@ pub enum Nav {
     Close,
     /// Opens preferences above the File view.
     Options,
+    /// Opens the suite's shared Office settings (the suite reads a flag the click leaves).
+    OfficeSettings,
 }
 
 impl Nav {
@@ -129,6 +131,7 @@ impl Nav {
             Nav::Save => "Save",
             Nav::Close => "Close",
             Nav::Options => "Options",
+            Nav::OfficeSettings => "Office settings",
         }
     }
 
@@ -138,6 +141,7 @@ impl Nav {
             Nav::Save => Icon::Save,
             Nav::Close => Icon::File,
             Nav::Options => Icon::Settings,
+            Nav::OfficeSettings => Icon::Settings,
         }
     }
 }
@@ -150,7 +154,7 @@ pub fn entries(has_doc: bool) -> (Vec<Nav>, Vec<Nav>, Vec<Nav>) {
     } else {
         Vec::new()
     };
-    (first, document, vec![Nav::Page(Page::About), Nav::Options])
+    (first, document, vec![Nav::Page(Page::About), Nav::Options, Nav::OfficeSettings])
 }
 
 /// Print page: which slides.
@@ -287,6 +291,8 @@ fn act(app: &mut SlideApp, nav: Nav, current: Page) -> Option<Page> {
             let _ = app.run("app.preferences", json!({}));
             Some(current)
         }
+        // Opened by the suite: the click leaves a flag it reads.
+        Nav::OfficeSettings => Some(current),
     }
 }
 
@@ -354,6 +360,9 @@ pub(crate) fn page(app: &mut SlideApp, ui: &mut Ui, cx: &mut BodyCx<'_>) {
     match shown.event {
         Some(BackstageEvent::Show(Nav::Page(page))) => bs.go(page),
         Some(BackstageEvent::Act(nav)) => {
+            if matches!(nav, Nav::OfficeSettings) {
+                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("craft_office_settings"), true));
+            }
             commit_props(app, &bs);
             match act(app, nav, bs.page) {
                 Some(page) => out.page = Some(page),

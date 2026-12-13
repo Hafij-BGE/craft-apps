@@ -587,6 +587,9 @@ fn body(app: &mut SuiteApp, ui: &mut Ui, chat_id: u64, kind: Kind, title: &str, 
             if ui.add(egui::Button::new(RichText::new("×").size(16.0)).frame(false)).on_hover_text("Close the panel").clicked() {
                 app.ai.open = false;
             }
+            if ui.add(egui::Button::new(RichText::new("Settings").size(12.5)).frame(false)).on_hover_text("Office settings (Ctrl+,)").clicked() {
+                app.actions.push(crate::app::Action::Settings);
+            }
             let chat = app.ai.chat(chat_id, kind);
             if ui.add_enabled(!chat.msgs.is_empty() || chat.data.is_some(), egui::Button::new("New chat")).clicked() {
                 if let Some(p) = chat.pending.take() {
