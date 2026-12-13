@@ -1096,7 +1096,9 @@ impl SuiteApp {
 
     /// The Settings button at the right end of the title row: Office settings (also Ctrl+,).
     fn settings_button(&mut self, ui: &mut egui::Ui, h: f32) {
-        let r = ui.add_sized([SETTINGS_W, h], egui::Button::new(egui::RichText::new("Settings").size(13.0)).frame(false));
+        // Its own text colour: the row's style may be the document's, light text on a light bar.
+        let color = if crate::tabbar::is_dark(self, ui.ctx()) { egui::Color32::from_gray(235) } else { egui::Color32::from_gray(35) };
+        let r = ui.add_sized([SETTINGS_W, h], egui::Button::new(egui::RichText::new("Settings").size(13.0).color(color)).frame(false));
         if r.on_hover_text("Office settings (Ctrl+,)").clicked() {
             self.actions.push(Action::Settings);
         }

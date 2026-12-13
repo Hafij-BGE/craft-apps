@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -101,3 +102,10 @@ jobs:
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Craft Apps ${GITHUB_REF_NAME#v}" --notes-file notes.md
           fi
           gh release upload "$GITHUB_REF_NAME" dist/*.deb --clobber --repo "$GITHUB_REPOSITORY"
+      - name: Start the Windows build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Only the first time for a tag (a re-run must not build twice).
+          n=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets -q '[.assets[].name|select(endswith("windows-x64-setup.exe"))]|length')
+          [ "$n" = 0 ] && gh workflow run windows.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$GITHUB_REF_NAME" || echo "Windows files already there"
