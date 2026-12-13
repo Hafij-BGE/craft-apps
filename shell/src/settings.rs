@@ -318,6 +318,8 @@ pub struct Settings {
     pub font_link: String,
     /// The user accepted the warning about Microsoft's fonts (src/fontimport.rs `NOTICE`): importing is on only after that.
     pub font_source_consent: bool,
+    /// The version whose "What's new" card was closed (src/whatsnew.rs); shared by the three apps.
+    pub last_seen_version: String,
     /// The introduction (src/intro.rs) was shown; it opens on the first start until then.
     pub intro_seen: bool,
 
@@ -374,6 +376,7 @@ impl Default for Settings {
             font_notice: true,
             font_link: String::new(),
             font_source_consent: false,
+            last_seen_version: String::new(),
             intro_seen: false,
             restore_tabs: true,
             single_window: true,

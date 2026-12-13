@@ -83,6 +83,7 @@ jobs:
     needs: deb
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -91,6 +92,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Craft Apps ${GITHUB_REF_NAME#v}" --generate-notes
+          # The notes: this version's CHANGELOG.md entry and the two before it.
+          bash scripts/changelog-notes.sh "$GITHUB_REF_NAME" > notes.md
+          [ -s notes.md ] || echo "Craft Apps ${GITHUB_REF_NAME#v}" > notes.md
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Craft Apps ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          fi
           gh release upload "$GITHUB_REF_NAME" dist/*.deb --clobber --repo "$GITHUB_REPOSITORY"

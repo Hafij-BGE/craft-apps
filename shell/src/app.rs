@@ -102,6 +102,8 @@ pub struct SuiteApp {
     #[cfg(feature = "ai")]
     pub read_toggle: bool,
     pub settings_open: bool,
+    /// The "What's new" card (src/whatsnew.rs) is showing.
+    pub whatsnew_open: bool,
     pointer: Option<egui::Pos2>,
     pending_resize: Option<egui::ResizeDirection>,
     decorations_sent: Option<bool>,
@@ -170,6 +172,7 @@ fn texture(ctx: &egui::Context, name: &str, png: &[u8]) -> Option<egui::TextureH
 
 impl SuiteApp {
     pub fn new(ctx: &egui::Context, settings: Settings, request: Request) -> SuiteApp {
+        let whatsnew_open = settings.last_seen_version != crate::whatsnew::current_version();
         let mut app = SuiteApp {
             saved: settings.clone(),
             shared_seen: Settings::shared_stamp(),
@@ -197,6 +200,7 @@ impl SuiteApp {
             #[cfg(feature = "ai")]
             read_toggle: false,
             settings_open: false,
+            whatsnew_open,
             pointer: None,
             pending_resize: None,
             decorations_sent: None,
@@ -616,7 +620,7 @@ impl SuiteApp {
         self.logo_shown = logo;
     }
 
-    fn save_settings(&mut self) {
+    pub(crate) fn save_settings(&mut self) {
         if self.settings != self.saved {
             self.settings.save();
             self.saved = self.settings.clone();
@@ -1023,6 +1027,7 @@ impl eframe::App for SuiteApp {
         }
         self.show_prompt(&ctx);
         self.settings_window(&ctx);
+        self.whatsnew_window(&ctx);
         self.show_toast(ui);
         if self.integrated() && !presenting {
             self.window_frame(&ctx);

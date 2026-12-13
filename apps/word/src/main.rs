@@ -16,6 +16,8 @@ mod doctabs;
 mod fontbar;
 #[path = "../../../shell/src/fontimport.rs"]
 mod fontimport;
+#[path = "../../../shell/src/whatsnew.rs"]
+mod whatsnew;
 #[path = "../../../shell/src/hosts.rs"]
 mod hosts;
 #[path = "../../../shell/src/kind.rs"]

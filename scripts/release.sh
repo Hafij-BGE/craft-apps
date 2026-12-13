@@ -9,6 +9,7 @@ REPO="${CRAFT_APPS_REPO:-Hafij-BGE/craft-apps}"
 export GH_TOKEN="${GH_TOKEN:-$(gh auth token -u Hafij-BGE)}"
 [ "$(git branch --show-current)" = main ] || { echo "Run this on main."; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first."; exit 1; }
+grep -q "^## $v\$" CHANGELOG.md || { echo "Add a CHANGELOG.md entry for $v first."; exit 1; }
 echo "$v" > VERSION
 git add VERSION
 git -c user.name=Hafij-BGE -c user.email=mdhafijur.rahman@ogr.deu.edu.tr commit -qm "Version $v"
