@@ -2,6 +2,11 @@
 
 Newest first. A heading is `## <version> · <date>`; each line starts with New, Improved, Fixed or Removed. Each release's notes on GitHub show its own entry and the two before it.
 
+## 1.8 · 2026-12-14
+
+- Fixed: the title-bar **Settings** button is centred in the row, level with Ask AI and the other buttons.
+- Fixed: a file opened from outside raises the window quietly, without the desktop's "is ready" popup.
+
 ## 1.7 · 2026-12-14
 
 - New: a file opened while the app is running opens as a **new tab** in that window, not a new window. Turn tabs off in Settings to get a window per file (and no tab bar at all).

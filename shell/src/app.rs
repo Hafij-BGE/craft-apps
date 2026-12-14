@@ -1000,13 +1000,19 @@ impl eframe::App for SuiteApp {
         #[cfg(feature = "ai")]
         crate::ai::float_bar(self, &ctx);
         // Files handed over by a later start of the app open as tabs here.
+        if ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::new("craft_unraise"))).unwrap_or(false) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(egui::WindowLevel::Normal));
+        }
         let handed = crate::instance::take();
         if !handed.is_empty() {
             for f in handed {
                 self.open(&ctx, &f);
             }
+            // Raise the window without asking for focus (the desktop answers that with a "ready" popup).
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop));
+            ctx.data_mut(|d| d.insert_temp(egui::Id::new("craft_unraise"), true));
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
         // Wheel over the Office settings window scrolls only that window, not the page under it.
         self.window_scroll = egui::Vec2::ZERO;
@@ -1105,8 +1111,13 @@ impl SuiteApp {
 
     /// The Settings button at the right end of the title row: Office settings (also Ctrl+,).
     fn settings_button(&mut self, ui: &mut egui::Ui, h: f32) {
-        // A pill of its own colours, readable on any bar.
-        let r = ui.add_sized([SETTINGS_W - 6.0, h - 12.0], egui::Button::new(egui::RichText::new("Settings").size(13.0).strong().color(egui::Color32::WHITE)).fill(egui::Color32::from_rgb(59, 91, 219)).corner_radius(255));
+        // A pill of its own colours, readable on any bar, centred in the row.
+        let r = ui
+            .allocate_ui_with_layout(egui::vec2(SETTINGS_W, h), egui::Layout::top_down(egui::Align::Center), |ui| {
+                ui.add_space(((h - 28.0) / 2.0).max(0.0));
+                ui.add_sized([SETTINGS_W - 6.0, 28.0], egui::Button::new(egui::RichText::new("Settings").size(13.0).strong().color(egui::Color32::WHITE)).fill(egui::Color32::from_rgb(59, 91, 219)).corner_radius(255))
+            })
+            .inner;
         if r.on_hover_text("Office settings (Ctrl+,)").clicked() {
             self.actions.push(Action::Settings);
         }
