@@ -999,6 +999,15 @@ impl eframe::App for SuiteApp {
         }
         #[cfg(feature = "ai")]
         crate::ai::float_bar(self, &ctx);
+        // Files handed over by a later start of the app open as tabs here.
+        let handed = crate::instance::take();
+        if !handed.is_empty() {
+            for f in handed {
+                self.open(&ctx, &f);
+            }
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        }
         // Wheel over the Office settings window scrolls only that window, not the page under it.
         self.window_scroll = egui::Vec2::ZERO;
         if self.settings_open {
@@ -1096,9 +1105,8 @@ impl SuiteApp {
 
     /// The Settings button at the right end of the title row: Office settings (also Ctrl+,).
     fn settings_button(&mut self, ui: &mut egui::Ui, h: f32) {
-        // Its own text colour: the row's style may be the document's, light text on a light bar.
-        let color = if crate::tabbar::is_dark(self, ui.ctx()) { egui::Color32::from_gray(235) } else { egui::Color32::from_gray(35) };
-        let r = ui.add_sized([SETTINGS_W, h], egui::Button::new(egui::RichText::new("Settings").size(13.0).color(color)).frame(false));
+        // A pill of its own colours, readable on any bar.
+        let r = ui.add_sized([SETTINGS_W - 6.0, h - 12.0], egui::Button::new(egui::RichText::new("Settings").size(13.0).strong().color(egui::Color32::WHITE)).fill(egui::Color32::from_rgb(59, 91, 219)).corner_radius(255));
         if r.on_hover_text("Office settings (Ctrl+,)").clicked() {
             self.actions.push(Action::Settings);
         }
@@ -1162,6 +1170,7 @@ fn spawn_window(path: &str) {
     match std::env::current_exe() {
         Ok(exe) => {
             let mut cmd = std::process::Command::new(exe);
+            cmd.arg("--new-window");
             if !path.is_empty() {
                 cmd.arg(path);
             }

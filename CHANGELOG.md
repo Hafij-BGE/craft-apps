@@ -2,6 +2,12 @@
 
 Newest first. A heading is `## <version> · <date>`; each line starts with New, Improved, Fixed or Removed. Each release's notes on GitHub show its own entry and the two before it.
 
+## 1.7 · 2026-12-14
+
+- New: a file opened while the app is running opens as a **new tab** in that window, not a new window. Turn tabs off in Settings to get a window per file (and no tab bar at all).
+- Improved: **Settings** has a new look: logo, pill-shaped menu and buttons, toggle switches and a header card.
+- Fixed: the **Settings** button in the title bar is readable in light and dark mode.
+
 ## 1.6 · 2026-12-13
 
 - Fixed: the **Settings** button in the title bar is clearly readable in light mode.

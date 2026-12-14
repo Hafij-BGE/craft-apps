@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One command to release: ./scripts/release.sh 1.1
 # Writes VERSION, commits, tags v<version>, pushes, waits for the Linux .deb build (GitHub makes the
-# release), then runs the Windows build and waits for it. Nothing heavy runs on this computer.
+# release), then GitHub builds Linux and Windows and publishes. Nothing runs on this computer.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 v="${1:?usage: scripts/release.sh <version, like 1.1>}"
@@ -16,11 +16,4 @@ git -c user.name=Hafij-BGE -c user.email=mdhafijur.rahman@ogr.deu.edu.tr commit 
 git tag "v$v"
 cred='credential.helper=!f() { echo username=Hafij-BGE; echo "password=$GH_TOKEN"; }; f'
 git -c credential.helper= -c "$cred" push origin main "v$v"
-sleep 15
-run=$(gh run list --repo "$REPO" --workflow ci.yml --branch "v$v" --limit 1 --json databaseId -q '.[0].databaseId')
-gh run watch "$run" --repo "$REPO" --exit-status
-gh workflow run windows.yml --repo "$REPO" -f "tag=v$v"
-sleep 15
-win=$(gh run list --repo "$REPO" --workflow windows.yml --limit 1 --json databaseId -q '.[0].databaseId')
-gh run watch "$win" --repo "$REPO" --exit-status
-echo "Released v$v: https://github.com/$REPO/releases/tag/v$v"
+echo "Pushed v$v. GitHub builds the Linux and Windows files and writes the notes: https://github.com/$REPO/actions"

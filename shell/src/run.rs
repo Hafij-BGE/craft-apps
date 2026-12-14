@@ -5,13 +5,14 @@ use crate::{Request, app, hosts, settings, update};
 
 const USAGE: &str = "usage: {bin} [FILE...]
 
-Opens FILE in this window (more files open in windows of their own).
+Opens FILE as a tab of the running window (--new-window: in a window of its own).
 {name}: ArtCraft's {up}, with Ask AI, the Craft right-click menu and shared fonts.
 Created by Md. Hafijur Rahman.";
 
 pub fn run() -> std::process::ExitCode {
     log::set_logger(&LOGGER).map(|()| log::set_max_level(log_level())).ok();
     let mut request = Request::default();
+    let mut new_window = false;
     let usage = USAGE.replace("{bin}", crate::BIN).replace("{name}", Kind::THIS.app_name()).replace("{up}", crate::UPSTREAM);
     for a in std::env::args().skip(1) {
         match a.as_str() {
@@ -23,7 +24,8 @@ pub fn run() -> std::process::ExitCode {
                 println!("{} {}", crate::BIN, update::installed_version());
                 return std::process::ExitCode::SUCCESS;
             }
-            "%F" | "%f" | "%U" | "%u" | "--new" | "--new-window" => {}
+            "%F" | "%f" | "%U" | "%u" => {}
+            "--new" | "--new-window" => new_window = true,
             a if a.starts_with("--") => {
                 eprintln!("{}: unknown option {a}\n\n{usage}", crate::BIN);
                 return std::process::ExitCode::from(2);
@@ -32,6 +34,11 @@ pub fn run() -> std::process::ExitCode {
         }
     }
     let settings = settings::Settings::load();
+    // With tabs on, a file started while the app runs opens as a tab of that window.
+    let single = settings.doc_tabs && !new_window;
+    if single && crate::instance::forward(&request.files) {
+        return std::process::ExitCode::SUCCESS;
+    }
     hosts::init_once();
 
     let viewport = egui::ViewportBuilder::default()
@@ -62,6 +69,9 @@ pub fn run() -> std::process::ExitCode {
             if let Some(window) = cc.winit_window() {
                 let window = window.clone();
                 hosts::set_suite_window(Box::new(move || window.available_monitors().collect::<std::collections::BTreeSet<_>>().len()));
+            }
+            if single {
+                crate::instance::serve(&cc.egui_ctx);
             }
             Ok(Box::new(app::SuiteApp::new(&cc.egui_ctx, settings, request)))
         }),

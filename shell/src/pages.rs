@@ -10,7 +10,7 @@ use crate::tabbar::Palette;
 /// A titled card of settings.
 pub(crate) fn card(ui: &mut Ui, pal: &Palette, title: &str, note: &str, add: impl FnOnce(&mut Ui)) {
     ui.add_space(12.0);
-    egui::Frame::NONE.fill(pal.card).stroke(Stroke::new(1.0, pal.border)).corner_radius(12).inner_margin(18).show(ui, |ui| {
+    egui::Frame::NONE.fill(pal.card).stroke(Stroke::new(1.0, pal.border)).corner_radius(20).inner_margin(22).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.label(RichText::new(title).size(16.0).strong());
         if !note.is_empty() {
@@ -19,6 +19,45 @@ pub(crate) fn card(ui: &mut Ui, pal: &Palette, title: &str, note: &str, add: imp
         ui.add_space(10.0);
         add(ui);
     });
+}
+
+const ACCENT: egui::Color32 = egui::Color32::from_rgb(59, 91, 219);
+
+/// A toggle switch with its label.
+fn switch(ui: &mut Ui, on: &mut bool, text: &str) -> egui::Response {
+    let mut resp = ui
+        .horizontal(|ui| {
+            let (rect, r) = ui.allocate_exact_size(vec2(40.0, 22.0), egui::Sense::click());
+            let k = ui.ctx().animate_bool_responsive(r.id, *on);
+            let track = if *on { ACCENT } else { ui.visuals().widgets.inactive.bg_fill.gamma_multiply(1.6) };
+            ui.painter().rect_filled(rect, 11.0, track);
+            let x = rect.left() + 11.0 + k * 18.0;
+            ui.painter().circle_filled(egui::pos2(x, rect.center().y), 8.5, egui::Color32::WHITE);
+            let l = ui.add(egui::Label::new(text).sense(egui::Sense::click()));
+            let mut r = r | l;
+            if r.clicked() {
+                *on = !*on;
+                r.mark_changed();
+            }
+            r
+        })
+        .inner;
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::CheckBox, ui.is_enabled(), *on, text));
+    resp
+}
+
+/// A pill choice: filled when it is the current value.
+fn chip<T: PartialEq>(ui: &mut Ui, cur: &mut T, alt: T, text: impl Into<String>) -> egui::Response {
+    let on = *cur == alt;
+    let text: String = text.into();
+    let (fg, fill) = if on { (egui::Color32::WHITE, ACCENT) } else { (ui.visuals().text_color(), egui::Color32::TRANSPARENT) };
+    let stroke = if on { Stroke::NONE } else { Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color) };
+    let mut r = ui.add(egui::Button::new(RichText::new(text).color(fg).size(13.5)).fill(fill).stroke(stroke).corner_radius(18));
+    if r.clicked() && !on {
+        *cur = alt;
+        r.mark_changed();
+    }
+    r
 }
 
 const SPELL_LANGUAGES: &[(&str, &str)] = &[
@@ -52,6 +91,14 @@ impl SuiteApp {
         // Draw in the theme the cards use, whatever the document's own style is.
         let mut style = (*ctx.global_style()).clone();
         style.visuals = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
+        {
+            let w = &mut style.visuals.widgets;
+            for x in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
+                x.corner_radius = egui::CornerRadius::same(18);
+            }
+            style.spacing.button_padding = vec2(16.0, 7.0);
+            style.spacing.interact_size.y = 32.0;
+        }
         let screen = ctx.content_rect();
         self.settings_rect = Some(screen);
         let mut pages: Vec<&str> = vec!["Overview", "Window and theme", "You and your files", "Fonts"];
@@ -62,6 +109,17 @@ impl SuiteApp {
         let mut page: usize = ctx.data_mut(|d| d.get_temp(page_id)).unwrap_or(0).min(pages.len() - 1);
         let mut close = ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !egui::Popup::is_any_open(ctx);
         let wheel = self.window_scroll;
+        let logo_id = egui::Id::new(("craft_settings_logo", self.settings.logo.label()));
+        let logo_tex: Option<egui::TextureHandle> = match ctx.data_mut(|d| d.get_temp::<egui::TextureHandle>(logo_id)) {
+            Some(t) => Some(t),
+            None => {
+                let t = self.settings.logo.texture(ctx, "craft_settings_logo", 96);
+                if let Some(t) = &t {
+                    ctx.data_mut(|d| d.insert_temp(logo_id, t.clone()));
+                }
+                t
+            }
+        };
         egui::Area::new(egui::Id::new("craft_settings_full")).order(egui::Order::Foreground).fixed_pos(screen.min).constrain(false).show(ctx, |ui| {
             *ui.visuals_mut() = style.visuals.clone();
             ui.set_clip_rect(screen);
@@ -81,7 +139,7 @@ impl SuiteApp {
                     ui.label(RichText::new("Settings").size(22.0).strong());
                     ui.label(RichText::new(format!("{} · shared by Word, PowerPoint and Excel", crate::kind::Kind::THIS.app_name())).weak());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let x = egui::Button::new(RichText::new("Close").size(14.0).strong()).corner_radius(10).min_size(vec2(84.0, 34.0));
+                        let x = egui::Button::new(RichText::new("Close").size(14.0).strong().color(egui::Color32::WHITE)).fill(ACCENT).corner_radius(18).min_size(vec2(96.0, 36.0));
                         if ui.add(x).on_hover_text("Esc").clicked() {
                             close = true;
                         }
@@ -90,18 +148,29 @@ impl SuiteApp {
             });
             // Sidebar: one row per page.
             ui.scope_builder(egui::UiBuilder::new().max_rect(side.shrink2(vec2(14.0, 16.0))), |ui| {
-                ui.spacing_mut().item_spacing.y = 4.0;
+                ui.spacing_mut().item_spacing.y = 6.0;
+                ui.horizontal(|ui| {
+                    ui.add_space(6.0);
+                    if let Some(t) = &logo_tex {
+                        ui.add(egui::Image::new(t).fit_to_exact_size(vec2(44.0, 44.0)));
+                    }
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new(crate::kind::Kind::THIS.app_name()).size(17.0).strong());
+                        ui.label(RichText::new(format!("Version {}", crate::whatsnew::current_version())).size(12.0).weak());
+                    });
+                });
+                ui.add_space(14.0);
                 for (i, name) in pages.iter().enumerate() {
-                    let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), egui::Sense::click());
+                    let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 42.0), egui::Sense::click());
                     let on = i == page;
                     if on {
-                        ui.painter().rect_filled(rect, 10.0, ACCENT.gamma_multiply(0.16));
+                        ui.painter().rect_filled(rect, 21.0, ACCENT);
                     } else if r.hovered() {
-                        ui.painter().rect_filled(rect, 10.0, ui.visuals().text_color().gamma_multiply(0.07));
+                        ui.painter().rect_filled(rect, 21.0, ui.visuals().text_color().gamma_multiply(0.08));
                     }
-                    let color = if on { ACCENT } else { ui.visuals().text_color() };
+                    let color = if on { egui::Color32::WHITE } else { ui.visuals().text_color() };
                     let font = egui::FontId::proportional(15.0);
-                    ui.painter().text(rect.left_center() + vec2(14.0, 0.0), egui::Align2::LEFT_CENTER, name, font, color);
+                    ui.painter().text(rect.left_center() + vec2(18.0, 0.0), egui::Align2::LEFT_CENTER, name, font, color);
                     if r.clicked() {
                         page = i;
                     }
@@ -119,6 +188,19 @@ impl SuiteApp {
                     ui.label(RichText::new(pages[page]).size(28.0).strong());
                     match pages[page] {
                         "Overview" => {
+                            ui.add_space(6.0);
+                            egui::Frame::NONE.fill(ACCENT).corner_radius(24).inner_margin(24).show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.horizontal(|ui| {
+                                    if let Some(t) = &logo_tex {
+                                        ui.add(egui::Image::new(t).fit_to_exact_size(vec2(72.0, 72.0)));
+                                    }
+                                    ui.vertical(|ui| {
+                                        ui.label(RichText::new(crate::kind::Kind::THIS.app_name()).size(26.0).strong().color(egui::Color32::WHITE));
+                                        ui.label(RichText::new("One set of settings for Word, PowerPoint and Excel").color(egui::Color32::from_white_alpha(220)));
+                                    });
+                                });
+                            });
                 card(
                     ui,
                     &pal,
@@ -153,23 +235,23 @@ impl SuiteApp {
                         let s = &mut self.settings;
                         ui.label("Title bar");
                         ui.vertical(|ui| {
-                            ui.radio_value(&mut s.title_bar, TitleBar::InApp, "Window buttons in the app's top bar");
-                            ui.radio_value(&mut s.title_bar, TitleBar::System, "The desktop's title bar");
+                            chip(ui, &mut s.title_bar, TitleBar::InApp, "Window buttons in the app's top bar");
+                            chip(ui, &mut s.title_bar, TitleBar::System, "The desktop's title bar");
                         });
                         ui.end_row();
                         ui.label("Document tabs");
                         ui.vertical(|ui| {
-                            ui.checkbox(&mut s.doc_tabs, "Show a tab for each open document");
+                            switch(ui, &mut s.doc_tabs, "Show a tab for each open document");
                             ui.label(RichText::new("Off: each document opens in a window of its own.").size(12.0).weak());
                             ui.add_enabled_ui(s.doc_tabs, |ui| {
-                                ui.checkbox(&mut s.reuse_blank_tab, "An opened file replaces an untouched blank tab");
-                                ui.checkbox(&mut s.middle_click_closes, "Middle-click closes a tab");
-                                ui.checkbox(&mut s.restore_tabs, "Reopen the documents of the last session when the app starts");
-                                ui.checkbox(&mut s.confirm_quit_with_tabs, "Ask before closing the window with several tabs open");
+                                switch(ui, &mut s.reuse_blank_tab, "An opened file replaces an untouched blank tab");
+                                switch(ui, &mut s.middle_click_closes, "Middle-click closes a tab");
+                                switch(ui, &mut s.restore_tabs, "Reopen the documents of the last session when the app starts");
+                                switch(ui, &mut s.confirm_quit_with_tabs, "Ask before closing the window with several tabs open");
                                 ui.horizontal(|ui| {
                                     ui.label("Close buttons");
                                     for c in crate::settings::CloseButtons::ALL {
-                                        ui.radio_value(&mut s.close_buttons, c, c.label());
+                                        chip(ui, &mut s.close_buttons, c, c.label());
                                     }
                                 });
                             });
@@ -181,7 +263,7 @@ impl SuiteApp {
                                 ui.label("Font");
                                 font_picker(ui, &mut s.ui_font);
                             });
-                            ui.checkbox(&mut s.same_size, "Set the interface size");
+                            switch(ui, &mut s.same_size, "Set the interface size");
                             if s.same_size {
                                 ui.add(egui::Slider::new(&mut s.ui_size, 75..=200).text("size").suffix(" %"));
                             }
@@ -191,16 +273,16 @@ impl SuiteApp {
                         ui.vertical(|ui| {
                             ui.horizontal(|ui| {
                                 for t in SuiteTheme::ALL {
-                                    ui.radio_value(&mut s.theme, t, t.label());
+                                    chip(ui, &mut s.theme, t, t.label());
                                 }
                             });
-                            ui.checkbox(&mut s.apps_follow_theme, "The app uses it");
+                            switch(ui, &mut s.apps_follow_theme, "The app uses it");
                         });
                         ui.end_row();
                         ui.label("Logo");
                         ui.horizontal_wrapped(|ui| {
                             for l in Logo::ALL {
-                                ui.radio_value(&mut s.logo, l, l.label());
+                                chip(ui, &mut s.logo, l, l.label());
                             }
                         });
                         ui.end_row();
@@ -220,7 +302,7 @@ impl SuiteApp {
                         ui.label("AutoSave");
                         ui.horizontal(|ui| {
                             for a in AutoSave::ALL {
-                                ui.radio_value(&mut s.autosave, a, a.label());
+                                chip(ui, &mut s.autosave, a, a.label());
                             }
                         });
                         ui.end_row();
@@ -235,11 +317,11 @@ impl SuiteApp {
                         #[cfg(feature = "slide")]
                         {
                             ui.label("New presentations");
-                            ui.checkbox(&mut s.pptx_for_new, "Save as PowerPoint (.pptx)");
+                            switch(ui, &mut s.pptx_for_new, "Save as PowerPoint (.pptx)");
                             ui.end_row();
                         }
                         ui.label("Fonts");
-                        ui.checkbox(&mut s.font_notice, "Offer to install a document's missing fonts");
+                        switch(ui, &mut s.font_notice, "Offer to install a document's missing fonts");
                         ui.end_row();
                     });
                 });
@@ -253,7 +335,7 @@ impl SuiteApp {
                     |ui| {
                         ui.label(RichText::new(crate::fontimport::NOTICE).size(12.5));
                         let mut agreed = self.settings.font_source_consent;
-                        if ui.checkbox(&mut agreed, "I understand: import on my own responsibility").changed() {
+                        if switch(ui, &mut agreed, "I understand: import on my own responsibility").changed() {
                             self.settings.font_source_consent = agreed;
                         }
                         ui.add_space(8.0);
@@ -308,7 +390,7 @@ impl SuiteApp {
                         ui.hyperlink_to("GridCraft", "https://github.com/storytold/gridcraft");
                         ui.label(".");
                     });
-                    ui.checkbox(&mut self.settings.check_updates_on_start, "Check for updates at start");
+                    switch(ui, &mut self.settings.check_updates_on_start, "Check for updates at start");
                 });
                         }
                     }
