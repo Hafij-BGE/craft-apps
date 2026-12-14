@@ -19,6 +19,18 @@ pub fn set_x11_window(window: u32) {
     X11_WINDOW.store(window, Ordering::Relaxed);
 }
 
+/// True when the window is running on X11/XWayland and was already raised directly via X11.
+pub fn has_x11_window() -> bool {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        X11_WINDOW.load(Ordering::Relaxed) != 0
+    }
+    #[cfg(not(all(unix, not(target_os = "macos"))))]
+    {
+        false
+    }
+}
+
 /// Un-minimizes and raises the X11 window directly so GNOME/Mutter and other WMs restore it
 /// immediately even when minimized (when eframe may not be pumping frames) and without a
 /// "Window is ready" popup.

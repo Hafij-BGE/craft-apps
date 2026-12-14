@@ -1009,9 +1009,14 @@ impl eframe::App for SuiteApp {
             for f in handed {
                 self.open(&ctx, &f);
             }
-            // Un-minimize and raise the window without triggering a desktop "ready" popup.
+            // Un-minimize and raise the window. On X11/XWayland `instance` already raised it
+            // directly without a "ready" popup; on native Wayland/Windows/macOS, `Focus`
+            // triggers xdg-activation-v1 / OS foregrounding so minimized windows restore.
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            if !crate::instance::has_x11_window() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            }
             ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop));
             ctx.data_mut(|d| d.insert_temp(egui::Id::new("craft_unraise"), true));
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
