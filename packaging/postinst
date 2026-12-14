@@ -1,12 +1,28 @@
 #!/bin/sh
-# Post-install and post-remove: refresh the desktop, MIME and icon caches (each tool optional).
+set -e
+# Install or update shared Craft Apps fonts once, then remove the one-shot archive.
+for pkg in craft-word craft-powerpoint craft-excel; do
+  arc="/usr/share/$pkg/fonts.tar.xz"
+  if [ -f "$arc" ]; then
+    ver="$(tar -xJOf "$arc" ./.version 2>/dev/null || true)"
+    cur="$(cat /usr/share/craft-apps/fonts/.version 2>/dev/null || true)"
+    if [ ! -d /usr/share/craft-apps/fonts ] || [ -z "$cur" ] || [ "$cur" != "$ver" ]; then
+      mkdir -p /usr/share/craft-apps/fonts
+      tar -xJf "$arc" -C /usr/share/craft-apps/fonts
+    fi
+    rm -f "$arc"
+  fi
+done
+# Remove shared fonts only when no Craft app remains installed.
+if [ ! -x /usr/bin/craft-word ] && [ ! -x /usr/bin/craft-powerpoint ] && [ ! -x /usr/bin/craft-excel ]; then
+  rm -rf /usr/share/craft-apps/fonts
+fi
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database -q /usr/share/applications || true
 fi
 if command -v update-mime-database >/dev/null 2>&1; then
-  update-mime-database /usr/share/mime || true
+  update-mime-database /usr/share/mime >/dev/null 2>&1 || true
 fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
 fi
-exit 0

@@ -18,7 +18,7 @@ RPM_VERSION="${VERSION//-/.}"
 RPM_VERSION="${RPM_VERSION//+/\.}"
 SKIP_BUILD=0; TARGETS=()
 for a in "$@"; do case "$a" in --skip-build) SKIP_BUILD=1;; word|powerpoint|excel|fonts) TARGETS+=("$a");; *) echo "unknown: $a" >&2; exit 2;; esac; done
-[ ${#TARGETS[@]} = 0 ] && TARGETS=(word powerpoint excel fonts)
+[ ${#TARGETS[@]} = 0 ] && TARGETS=(word powerpoint excel)
 fontpin() { case "$1" in word) fonts_ref wordcraft;; *) fonts_ref deckcraft;; esac; }
 TOPDIR="${STAGE_ROOT:-/tmp/craft-apps-rpmbuild}"
 
@@ -58,6 +58,21 @@ EOF
   local DOC="$STAGE/usr/share/doc/craft-$app"; mkdir -p "$DOC"
   cp "$ROOT/README.md" "$DOC/" 2>/dev/null || true
   for f in LICENSE-MIT LICENSE-APACHE NOTICE ATTRIBUTION.md; do [ -f "$ROOT/upstream/$up/$f" ] && cp "$ROOT/upstream/$up/$f" "$DOC/$up-$f"; done
+  # Bundle shared fonts in a one-shot archive installed into /usr/share/craft-apps/fonts by %post.
+  local FSTAGE="$TOPDIR/fonts-stage-$app"; rm -rf "$FSTAGE"; mkdir -p "$FSTAGE"
+  declare -A FONT_SRC=()
+  for ref in $(fonts_ref wordcraft) $(fonts_ref deckcraft); do
+    dir="$(cd "$(fonts_dir "$ref")" && pwd -P)"
+    while read -r file; do
+      src="$(realpath -e "$dir/$file")"; rel="${src#"$dir"/}"
+      [ -z "${FONT_SRC[$rel]:-}" ] && FONT_SRC[$rel]="$src"
+    done < <(grep -hv '^[[:space:]]*\(#\|$\)' "$dir"/fonts/*manifest.txt | awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/, "", $3); print $3}')
+  done
+  for rel in "${!FONT_SRC[@]}"; do install -Dm644 "${FONT_SRC[$rel]}" "$FSTAGE/$rel"; done
+  printf '%s\n' "$VERSION" >"$FSTAGE/.version"
+  mkdir -p "$STAGE/usr/share/craft-$app"
+  tar -C "$FSTAGE" -cJf "$STAGE/usr/share/craft-$app/fonts.tar.xz" .
+  rm -rf "$FSTAGE"
   local SPEC="$TOPDIR/SPECS/craft-$app.spec"
   cat >"$SPEC" <<EOF
 %global debug_package %{nil}
@@ -67,7 +82,7 @@ Release:        1
 Summary:        $(app_name "$app") ($(app_desc "$app"))
 License:        MIT OR Apache-2.0
 URL:            https://github.com/Hafij-BGE/craft-apps
-Requires:       craft-apps-fonts, gtk3, webkit2gtk4.1, libxkbcommon, libxkbcommon-x11, alsa-lib
+Requires:       gtk3, webkit2gtk4.1, libxkbcommon, libxkbcommon-x11, alsa-lib
 
 %description
 $(app_name "$app") is ArtCraft's $(echo "$up" | sed 's/./\U&/') with Ask AI (chat and web sign-in shared with the other Craft apps),
@@ -77,17 +92,31 @@ the Craft right-click menu and one shared set of fonts.
 cp -a "$STAGE"/* %{buildroot}/
 
 %post
+arc="/usr/share/craft-$app/fonts.tar.xz"
+if [ -f "\$arc" ]; then
+  ver="\$(tar -xJOf "\$arc" ./.version 2>/dev/null || true)"
+  cur="\$(cat /usr/share/craft-apps/fonts/.version 2>/dev/null || true)"
+  if [ ! -d /usr/share/craft-apps/fonts ] || [ -z "\$cur" ] || [ "\$cur" != "\$ver" ]; then
+    mkdir -p /usr/share/craft-apps/fonts
+    tar -xJf "\$arc" -C /usr/share/craft-apps/fonts
+  fi
+  rm -f "\$arc"
+fi
 update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 update-mime-database /usr/share/mime >/dev/null 2>&1 || true
 gtk-update-icon-cache -q /usr/share/icons/hicolor >/dev/null 2>&1 || true
 
 %postun
+if [ ! -x /usr/bin/craft-word ] && [ ! -x /usr/bin/craft-powerpoint ] && [ ! -x /usr/bin/craft-excel ]; then
+  rm -rf /usr/share/craft-apps/fonts
+fi
 update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 update-mime-database /usr/share/mime >/dev/null 2>&1 || true
 gtk-update-icon-cache -q /usr/share/icons/hicolor >/dev/null 2>&1 || true
 
 %files
 /usr/bin/craft-$app
+/usr/share/craft-$app/fonts.tar.xz
 /usr/share/applications/craft-$app.desktop
 /usr/share/icons/hicolor/*/apps/craft-$app.*
 /usr/share/mime/packages/craft-apps-$up.xml

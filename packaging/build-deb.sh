@@ -17,7 +17,7 @@ ARCH="$(dpkg --print-architecture)"
 MAINTAINER="${CRAFT_APPS_MAINTAINER:-Md. Hafijur Rahman <craft-apps@localhost>}"
 SKIP_BUILD=0; TARGETS=()
 for a in "$@"; do case "$a" in --skip-build) SKIP_BUILD=1;; word|powerpoint|excel|fonts) TARGETS+=("$a");; *) echo "unknown: $a" >&2; exit 2;; esac; done
-[ ${#TARGETS[@]} = 0 ] && TARGETS=(word powerpoint excel fonts)
+[ ${#TARGETS[@]} = 0 ] && TARGETS=(word powerpoint excel)
 export PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-$HOME/.local/opt/webkit-dev/usr/lib/x86_64-linux-gnu/pkgconfig:$HOME/.local/opt/webkit-dev/usr/share/pkgconfig}"
 fontpin() { case "$1" in word) fonts_ref wordcraft;; *) fonts_ref deckcraft;; esac; }
 FILE_VERSION="${VERSION//+/-}"
@@ -58,6 +58,21 @@ EOF
   cp "$ROOT/README.md" "$DOC/" 2>/dev/null || true
   for f in LICENSE-MIT LICENSE-APACHE NOTICE ATTRIBUTION.md; do [ -f "$ROOT/upstream/$up/$f" ] && cp "$ROOT/upstream/$up/$f" "$DOC/$up-$f"; done
   printf 'Upstream-Name: craft-%s\nComment: %s by ArtCraft (https://github.com/storytold/%s)\nFiles: *\nLicense: MIT or Apache-2.0\n' "$app" "$up" "$up" >"$DOC/copyright"
+  # Bundle shared fonts in a one-shot archive installed into /usr/share/craft-apps/fonts by postinst.
+  local FSTAGE="$STAGE.fonts"; rm -rf "$FSTAGE"; mkdir -p "$FSTAGE"
+  declare -A FONT_SRC=()
+  for ref in $(fonts_ref wordcraft) $(fonts_ref deckcraft); do
+    dir="$(cd "$(fonts_dir "$ref")" && pwd -P)"
+    while read -r file; do
+      src="$(realpath -e "$dir/$file")"; rel="${src#"$dir"/}"
+      [ -z "${FONT_SRC[$rel]:-}" ] && FONT_SRC[$rel]="$src"
+    done < <(grep -hv '^[[:space:]]*\(#\|$\)' "$dir"/fonts/*manifest.txt | awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/, "", $3); print $3}')
+  done
+  for rel in "${!FONT_SRC[@]}"; do install -Dm644 "${FONT_SRC[$rel]}" "$FSTAGE/$rel"; done
+  printf '%s\n' "$VERSION" >"$FSTAGE/.version"
+  mkdir -p "$STAGE/usr/share/craft-$app"
+  tar -C "$FSTAGE" -cJf "$STAGE/usr/share/craft-$app/fonts.tar.xz" .
+  rm -rf "$FSTAGE"
   local GLIBC SIZE
   GLIBC="$(objdump -T "$STAGE/usr/bin/craft-$app" 2>/dev/null | grep -o 'GLIBC_[0-9][0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -n1 || true)"
   GLIBC="${GLIBC:-2.35}"; SIZE="$(du -sk --exclude=DEBIAN "$STAGE" | cut -f1)"
@@ -67,7 +82,7 @@ Version: $VERSION
 Architecture: $ARCH
 Maintainer: $MAINTAINER
 Installed-Size: $SIZE
-Depends: craft-apps-fonts, libc6 (>= $GLIBC), libgcc-s1, libxkbcommon0, libxkbcommon-x11-0, libasound2t64 | libasound2, libvulkan1 | libegl1, libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0
+Depends: libc6 (>= $GLIBC), libgcc-s1, libxkbcommon0, libxkbcommon-x11-0, libasound2t64 | libasound2, libvulkan1 | libegl1, libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0
 Recommends: libwayland-client0, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxrandr2, mesa-vulkan-drivers, xdg-desktop-portal
 Section: editors
 Priority: optional

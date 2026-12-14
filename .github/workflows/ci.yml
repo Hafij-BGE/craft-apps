@@ -66,7 +66,7 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" PKG_CONFIG_PATH=/usr/lib/x86_64-linux-gnu/pkgconfig
-          bash packaging/build-deb.sh ${{ matrix.app }} ${{ matrix.app == 'word' && 'fonts' || '' }}
+          bash packaging/build-deb.sh ${{ matrix.app }}
       - name: Smoke test
         run: |
           for d in dist/*.deb; do dpkg-deb -I "$d" | sed -n '1,12p'; done
@@ -116,7 +116,7 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
-          bash packaging/build-rpm.sh ${{ matrix.app }} ${{ matrix.app == 'word' && 'fonts' || '' }}
+          bash packaging/build-rpm.sh ${{ matrix.app }}
       - uses: actions/upload-artifact@v4
         with:
           name: craft-${{ matrix.app }}-rpm
