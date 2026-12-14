@@ -3,10 +3,67 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+#[cfg(all(unix, not(target_os = "macos")))]
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
 static INBOX: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+#[cfg(all(unix, not(target_os = "macos")))]
+static X11_WINDOW: AtomicU32 = AtomicU32::new(0);
+
+/// Records the main X11 window id so the listener thread can un-minimize and raise it immediately.
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn set_x11_window(window: u32) {
+    X11_WINDOW.store(window, Ordering::Relaxed);
+}
+
+/// Un-minimizes and raises the X11 window directly so GNOME/Mutter and other WMs restore it
+/// immediately even when minimized (when eframe may not be pumping frames) and without a
+/// "Window is ready" popup.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn raise_x11_window() {
+    let win = X11_WINDOW.load(Ordering::Relaxed);
+    if win == 0 {
+        return;
+    }
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{ClientMessageData, ClientMessageEvent, ConnectionExt, EventMask};
+    let Ok((conn, screen_num)) = x11rb::connect(None) else { return };
+    let Some(screen) = conn.setup().roots.get(screen_num) else { return };
+    let root = screen.root;
+    let _ = conn.map_window(win);
+    if let Ok(cookie) = conn.intern_atom(false, b"_NET_WM_STATE")
+        && let Ok(state_atom) = cookie.reply()
+        && let Ok(cookie) = conn.intern_atom(false, b"_NET_WM_STATE_HIDDEN")
+        && let Ok(hidden_atom) = cookie.reply()
+    {
+        let ev = ClientMessageEvent {
+            response_type: x11rb::protocol::xproto::CLIENT_MESSAGE_EVENT,
+            format: 32,
+            sequence: 0,
+            window: win,
+            type_: state_atom.atom,
+            data: ClientMessageData::from([0u32, hidden_atom.atom, 0, 2, 0]),
+        };
+        let _ = conn.send_event(false, root, EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY, ev);
+    }
+    if let Ok(cookie) = conn.intern_atom(false, b"_NET_ACTIVE_WINDOW")
+        && let Ok(active_atom) = cookie.reply()
+    {
+        let ev = ClientMessageEvent {
+            response_type: x11rb::protocol::xproto::CLIENT_MESSAGE_EVENT,
+            format: 32,
+            sequence: 0,
+            window: win,
+            type_: active_atom.atom,
+            data: ClientMessageData::from([2u32, x11rb::CURRENT_TIME, 0, 0, 0]),
+        };
+        let _ = conn.send_event(false, root, EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY, ev);
+    }
+    let _ = conn.flush();
+}
 
 /// The file the running window left: "port token". Only this user can read it.
 fn info_path() -> Option<std::path::PathBuf> {
@@ -90,6 +147,8 @@ pub fn serve(ctx: &egui::Context) {
                 inbox.extend(files);
             }
             let _ = (&conn).write_all(b"ok\n");
+            #[cfg(all(unix, not(target_os = "macos")))]
+            raise_x11_window();
             ctx.request_repaint();
         }
     });

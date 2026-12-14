@@ -900,6 +900,7 @@ impl eframe::App for SuiteApp {
         if self.pinch.is_none()
             && let Some(window) = x11_window(frame)
         {
+            crate::instance::set_x11_window(window);
             self.pinch = Some(crate::pinch::Pinch::start(window, ctx.clone()));
         }
         let decorations = !self.integrated();
@@ -1008,7 +1009,8 @@ impl eframe::App for SuiteApp {
             for f in handed {
                 self.open(&ctx, &f);
             }
-            // Raise the window without asking for focus (the desktop answers that with a "ready" popup).
+            // Un-minimize and raise the window without triggering a desktop "ready" popup.
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop));
             ctx.data_mut(|d| d.insert_temp(egui::Id::new("craft_unraise"), true));
