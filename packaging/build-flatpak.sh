@@ -32,7 +32,14 @@ build_app() {
   local BUILD_DIR="${STAGE_ROOT:-/tmp/craft-apps-flatpak}/build-$app"
   local REPO_DIR="${STAGE_ROOT:-/tmp/craft-apps-flatpak}/repo-$app"
   rm -rf "$BUILD_DIR" "$REPO_DIR"
-  flatpak build-init "$BUILD_DIR" "$id" org.gnome.Sdk org.gnome.Platform "$RUNTIME_VER"
+  mkdir -p "$BUILD_DIR/files" "$BUILD_DIR/export" "$BUILD_DIR/var"
+  cat >"$BUILD_DIR/metadata" <<EOF
+[Application]
+name=$id
+runtime=org.gnome.Platform/$ARCH/$RUNTIME_VER
+sdk=org.gnome.Sdk/$ARCH/$RUNTIME_VER
+command=craft-$app
+EOF
   install -Dm755 "$CARGO_TARGET_DIR/release/craft-$app" "$BUILD_DIR/files/bin/craft-$app"
   strip "$BUILD_DIR/files/bin/craft-$app" 2>/dev/null || true
 
