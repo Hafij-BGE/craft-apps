@@ -32,7 +32,7 @@ build_app() {
   local BUILD_DIR="${STAGE_ROOT:-/tmp/craft-apps-flatpak}/build-$app"
   local REPO_DIR="${STAGE_ROOT:-/tmp/craft-apps-flatpak}/repo-$app"
   rm -rf "$BUILD_DIR" "$REPO_DIR"
-  mkdir -p "$BUILD_DIR/files" "$BUILD_DIR/export" "$BUILD_DIR/var"
+  mkdir -p "$BUILD_DIR/files" "$BUILD_DIR/var"
   cat >"$BUILD_DIR/metadata" <<EOF
 [Application]
 name=$id
