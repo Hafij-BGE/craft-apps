@@ -2,6 +2,34 @@
 
 Newest first. A heading is `## <version> · <date>`; each line starts with New, Improved, Fixed or Removed. Each release's notes on GitHub show its own entry and the two before it.
 
+## 1.15 · 2026-12-22
+
+- Improved: Word, PowerPoint and Excel now follow the latest upstream editors (WordCraft, DeckCraft and GridCraft as of 22 December 2026), with their newest features and fixes.
+
+## 1.14 · 2026-12-15
+
+- Fixed: the Flatpak packages build again.
+
+## 1.13 · 2026-12-15
+
+- Fixed: the Flatpak packages no longer need the full GNOME developer kit to build.
+
+## 1.12 · 2026-12-14
+
+- Improved: the shared fonts come inside each .deb and .rpm package, so one download is enough. They are installed once and updated only by a newer version.
+
+## 1.11 · 2026-12-14
+
+- New: packages for Fedora (.rpm) and Flatpak.
+
+## 1.10 · 2026-12-14
+
+- Fixed: on Wayland, a minimized window comes back to the front when you open another file.
+
+## 1.9 · 2026-12-14
+
+- Fixed: opening another file brings the minimized window back at once, with the file in a new tab.
+
 ## 1.8 · 2026-12-14
 
 - Fixed: the title-bar **Settings** button is centred in the row, level with Ask AI and the other buttons.

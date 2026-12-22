@@ -563,6 +563,11 @@ fn convert(a: ConvertArgs, io: &mut Io) -> Result<()> {
     } else if to_pdf {
         report_pdf_metric_font_notices(io, &saved);
     }
+    // Say so when the document's fonts aren't installed: the pages are drawn with
+    // substitutes, so they can break differently from Word's.
+    if let Some(n) = wordcraft_engine::cmd::font::missing_fonts_notice(&mut s) {
+        errln!(io, "warning: {n}");
+    }
     let mut output = RunOutput::default();
     report_run_result(io, &mut output, "file.save", &saved, false);
     // The confirmation is a result, so it goes to stdout with the others (#7070).
