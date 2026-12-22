@@ -500,6 +500,36 @@ fn securities() {
     close_tol(ev("YIELD", vec![d(2008, 2, 15), d(2008, 6, 15), n(0.05), n(pv), n(100.0), n(2.0)]), 0.04, 1e-9);
 }
 
+/// Under US 30/360 the settlement-to-maturity interval is the issue-to-maturity count less the
+/// issue-to-settlement count, so a 30th-to-31st span still counts one day (issue #4093).
+#[test]
+fn maturity_securities_count_us_30_360_from_issue() {
+    let (s, m, i) = (d(2025, 1, 30), d(2025, 1, 31), d(2025, 1, 29));
+    close_tol(ev("PRICEMAT", vec![s.clone(), m.clone(), i.clone(), n(0.0), n(3.6), n(0.0)]), 99.00990099009901, 1e-9);
+    close_tol(ev("PRICEMAT", vec![s.clone(), m.clone(), i.clone(), n(0.05), n(0.04), n(0.0)]), 100.00277592613166, 1e-9);
+    close_tol(ev("YIELDMAT", vec![s, m, i, n(0.05), n(100.0), n(0.0)]), 0.0499930565199356, 1e-9);
+    let (s, m, i) = (d(2025, 12, 30), d(2025, 12, 31), d(2025, 12, 29));
+    close_tol(ev("PRICEMAT", vec![s, m, i, n(0.0), n(3.6), n(0.0)]), 99.00990099009901, 1e-9);
+    // Controls that already agreed: basis 2, and a February 1 maturity under basis 0.
+    let (s, m, i) = (d(2025, 1, 30), d(2025, 1, 31), d(2025, 1, 29));
+    close_tol(ev("PRICEMAT", vec![s, m, i, n(0.0), n(3.6), n(2.0)]), 99.00990099009901, 1e-9);
+    let (s, m, i) = (d(2025, 1, 30), d(2025, 2, 1), d(2025, 1, 29));
+    close_tol(ev("PRICEMAT", vec![s, m, i, n(0.0), n(3.6), n(0.0)]), 99.00990099009901, 1e-9);
+}
+
+/// #4094: distinct dates can have zero 30/360 days between settlement and
+/// maturity; Excel returns a zero yield rather than #NUM!.
+#[test]
+fn yieldmat_zero_30_360_days_is_zero() {
+    close_tol(ev("YIELDMAT", vec![d(2025, 1, 30), d(2025, 1, 31), d(2025, 1, 29), n(0.05), n(100.0), n(4.0)]), 0.0, 0.0);
+    close_tol(ev("YIELDMAT", vec![d(2025, 1, 30), d(2025, 1, 31), d(2025, 1, 29), n(0.05), n(95.0), n(4.0)]), 0.0, 0.0);
+    close_tol(ev("YIELDMAT", vec![d(2025, 5, 30), d(2025, 5, 31), d(2025, 4, 30), n(0.05), n(100.0), n(0.0)]), 0.0, 0.0);
+    close_tol(ev("YIELDMAT", vec![d(2025, 5, 30), d(2025, 5, 31), d(2025, 4, 30), n(0.05), n(100.0), n(2.0)]), 0.04979253112033974, 1e-15);
+    // A non-positive price and equal dates stay errors.
+    is_err(ev("YIELDMAT", vec![d(2025, 1, 30), d(2025, 1, 31), d(2025, 1, 29), n(0.05), n(0.0), n(4.0)]), CellError::Num);
+    is_err(ev("YIELDMAT", vec![d(2025, 1, 30), d(2025, 1, 30), d(2025, 1, 29), n(0.05), n(100.0), n(4.0)]), CellError::Num);
+}
+
 /// #4076: Excel solves YIELD and ODDFYIELD with Newton's method. Where a step lands at or next to
 /// a yield of -frequency, Excel returns #NUM! even though a negative root exists. Nearby negative
 /// and positive yields still solve (values observed in Excel 16.0, as reported in the issue).
@@ -626,6 +656,37 @@ fn odd_periods_on_actual_day_bases_follow_excel() {
 }
 
 #[test]
+fn odd_last_rejects_a_last_interest_before_the_first_maturity_anniversary_of_1900() {
+    // #4074: Excel returns #NUM! when the maturity-anchored coupon date on or before
+    // last_interest would fall before 1900 (serials 1 and 61 here); serial 180 still prices.
+    let price = |last: f64| ev("ODDLPRICE", vec![d(2023, 2, 1), d(2023, 4, 1), n(last), n(0.05), n(0.04), n(100.0), n(1.0), n(0.0)]);
+    let yld = |last: f64| ev("ODDLYIELD", vec![d(2023, 2, 1), d(2023, 4, 1), n(last), n(0.05), n(100.0), n(100.0), n(1.0), n(0.0)]);
+    for last in [1.0, 61.0] {
+        is_err(price(last), CellError::Num);
+        is_err(yld(last), CellError::Num);
+    }
+    close_tol(price(180.0), 96.10623620309059, 1e-10);
+    close_tol(yld(180.0), 0.007013032552159747, 1e-10);
+}
+
+/// The #4074 coupon-date rule was observed in the 1900 date system only. In the 1904 system the
+/// maturity-anchored probe can reach a year the calendar cannot represent, so a last_interest
+/// early in 1904 still prices instead of returning #NUM!.
+#[test]
+fn odd_last_keeps_its_1904_results() {
+    let d4 = |y, m, dd| n(serial_from_ymd(DateSystem::D1904, y, m, dd).unwrap());
+    let ev4 = |name: &str, args: Vec<Arg>| {
+        let mut ctx = TestCtx { sys: DateSystem::D1904, ..TestCtx::default() };
+        crate::call(crate::lookup(name).unwrap(), &args, &mut ctx)
+    };
+    let args = |x: f64| vec![d4(1904, 2, 1), d4(1905, 4, 1), d4(1904, 1, 15), n(0.05), n(x), n(100.0), n(1.0), n(0.0)];
+    let p = number(ev4("ODDLPRICE", args(0.04)));
+    assert!(p.is_finite());
+    close_tol(ev4("ODDLYIELD", args(p)), 0.04, 1e-9);
+    assert!(number(ev4("ODDLYIELD", args(100.0))).is_finite());
+}
+
+#[test]
 fn odd_periods_survive_hostile_input() {
     // Quarterly quasi-periods across the whole date range, huge rates and yields: a value or
     // an error, never a panic or a hang.
@@ -705,6 +766,77 @@ fn securities_read_dates_in_the_1904_system() {
     close_tol(ev4("DURATION", vec![s, m, n(0.08), n(0.09), n(2.0), n(0.0)]), 0.6890136809022, 1e-9);
     let odd = vec![d4(2008, 11, 11), d4(2021, 3, 1), d4(2008, 10, 15), d4(2009, 3, 1), n(0.0785), n(0.0625), n(100.0), n(2.0), n(1.0)];
     close_tol(ev4("ODDFPRICE", odd), 113.597717474079, 1e-9);
+}
+
+/// Issue #3955: with calc_method FALSE and settlement after the first interest date, Excel still
+/// accrues from issue (75, the same as TRUE), not just from the coupon date before settlement (25).
+#[test]
+fn accrint_calc_method_false_keeps_accrual_before_the_last_coupon() {
+    let args = |m: bool| vec![d(2023, 1, 1), d(2023, 7, 1), d(2023, 10, 1), n(0.1), n(1000.0), n(2.0), n(0.0), b(m)];
+    close_tol(ev("ACCRINT", args(true)), 75.0, 1e-9);
+    close_tol(ev("ACCRINT", args(false)), 75.0, 1e-9);
+}
+
+/// With an issue date well before first_interest, FALSE starts one coupon period before
+/// first_interest (37.5 in Excel), not at issue (87.5) or the last coupon (12.5).
+#[test]
+fn accrint_calc_method_false_starts_one_period_before_first_interest() {
+    let args = |m: bool| vec![d(2022, 1, 1), d(2023, 7, 1), d(2023, 10, 1), n(0.05), n(1000.0), n(2.0), n(0.0), b(m)];
+    close_tol(ev("ACCRINT", args(false)), 37.5, 1e-9);
+    close_tol(ev("ACCRINT", args(true)), 87.5, 1e-9);
+}
+
+/// Settlement before the coupon one period before first_interest: FALSE returns the accrual from
+/// settlement to that coupon with a minus sign, as Excel does (#4075), where TRUE accrues from
+/// issue; settlement on that coupon gives 0. (The test name predates this rule: FALSE no longer
+/// matches TRUE here.)
+#[test]
+fn accrint_calc_method_false_settling_before_the_start_matches_true() {
+    let args = |s: i64, m: bool| vec![d(2022, 1, 1), d(2023, 7, 1), d(2022, s, 1), n(0.05), n(1000.0), n(2.0), n(0.0), b(m)];
+    // Start 2023-01-01, settlement 2022-10-01: three months back.
+    close_tol(ev("ACCRINT", args(10, false)), -12.5, 1e-9);
+    close_tol(ev("ACCRINT", args(10, true)), 37.5, 1e-9);
+    // Settlement exactly on the start (2023-01-01).
+    let on_start = |m: bool| vec![d(2022, 1, 1), d(2023, 7, 1), d(2023, 1, 1), n(0.05), n(1000.0), n(2.0), n(0.0), b(m)];
+    close_tol(ev("ACCRINT", on_start(false)), 0.0, 1e-9);
+    close_tol(ev("ACCRINT", on_start(true)), 50.0, 1e-9);
+    // The #4075 report: issue far before first_interest, settlement 11 months before the start.
+    let far = |m: bool| vec![d(2021, 1, 1), d(2024, 7, 1), d(2023, 2, 1), n(0.05), n(1000.0), n(2.0), n(0.0), b(m)];
+    close_tol(ev("ACCRINT", far(false)), -45.833333333333336, 1e-9);
+    close_tol(ev("ACCRINT", far(true)), 104.16666666666667, 1e-9);
+}
+
+/// The next coupon is only needed while accruing: settlement before the last representable coupon
+/// date is not an error because the following coupon falls after 9999-12-31.
+#[test]
+fn accrint_does_not_look_past_the_last_coupon_needed() {
+    for m in [true, false] {
+        let args = vec![d(9999, 1, 1), d(9999, 6, 1), d(9999, 3, 1), n(0.05), n(1000.0), n(2.0), n(0.0), b(m)];
+        close_tol(ev("ACCRINT", args), 1000.0 * 0.05 / 2.0 * (60.0 / 180.0), 1e-9);
+    }
+}
+
+/// A coupon before the date system's first day has no serial. FALSE must not turn that into #NUM!
+/// when the accrual starts after it, in the 1900 system (issue on the first day) and in the 1904
+/// system (the period before the first coupon is measured on the calendar for basis 1).
+#[test]
+fn accrint_calc_method_false_with_the_preceding_coupon_before_the_epoch() {
+    let args = |m: bool| vec![d(1900, 1, 1), d(1900, 7, 31), d(1901, 10, 1), n(0.1), n(1000.0), n(2.0), n(0.0), b(m)];
+    close_tol(ev("ACCRINT", args(false)), 50.0 * (3.0 + 61.0 / 180.0), 1e-9);
+
+    let d4 = |y, m, dd| n(serial_from_ymd(DateSystem::D1904, y, m, dd).unwrap());
+    let call4 = |basis: f64, m: bool| {
+        let args = vec![d4(1904, 1, 1), d4(1904, 3, 1), d4(1904, 9, 1), n(0.1), n(1000.0), n(2.0), n(basis), b(m)];
+        let mut ctx = TestCtx { sys: DateSystem::D1904, ..TestCtx::default() };
+        crate::call(crate::lookup("ACCRINT").unwrap(), &args, &mut ctx)
+    };
+    // The 1900 system counts the fictitious 1900-02-29, so the period before 1900-03-01 has 182 days.
+    let feb = vec![d(1900, 1, 1), d(1900, 3, 1), d(1900, 9, 1), n(0.1), n(1000.0), n(2.0), n(1.0), b(false)];
+    close_tol(ev("ACCRINT", feb), 50.0 * (60.0 / 182.0 + 1.0), 1e-9);
+    // 1903-09-01 to 1904-03-01 is 182 days; the accrual covers the last 60 of them, then a full period.
+    close_tol(call4(1.0, false), 50.0 * (60.0 / 182.0 + 1.0), 1e-9);
+    close_tol(call4(1.0, true), 50.0 * (60.0 / 182.0 + 1.0), 1e-9);
+    close_tol(call4(0.0, false), 50.0 * (2.0 / 6.0 + 1.0), 1e-9);
 }
 
 #[test]
@@ -839,4 +971,31 @@ fn accrintm_equal_dates_accrue_zero() {
         let args = vec![n(day4), n(day4), n(0.05), n(1000.0), n(f64::from(basis))];
         close(crate::call(crate::lookup("ACCRINTM").unwrap(), &args, &mut ctx), 0.0);
     }
+}
+
+/// #4077: IPMT/PPMT take a period up to (not including) nper + 1, so the last part-period of a
+/// fractional term and a sub-period term both calculate; a period below 1 stays #NUM!.
+#[test]
+fn ipmt_ppmt_terminal_period() {
+    let call = |f: &str, per: f64, np: f64, typ: f64| ev(f, vec![n(0.05), n(per), n(np), n(1000.0), n(0.0), n(typ)]);
+    for f in ["IPMT", "PPMT"] {
+        is_err(call(f, 0.9, 12.0, 0.0), CellError::Num);
+        is_err(call(f, 13.0, 12.0, 0.0), CellError::Num);
+    }
+    close_tol(call("IPMT", 1.0, 12.0, 1.0), 0.0, 1e-10);
+    close_tol(call("IPMT", 12.0, 12.0, 0.0), -5.372638572419783, 1e-10);
+    close_tol(call("IPMT", 12.1, 12.0, 0.0), -4.847093708006867, 1e-10);
+    close_tol(call("IPMT", 12.9, 12.0, 1.0), -0.522986967476363, 1e-10);
+    close_tol(call("IPMT", 13.0, 12.9, 0.0), -4.5988441332562395, 1e-10);
+    close_tol(call("IPMT", 1.0, 0.5, 0.0), -50.0, 1e-10);
+    close_tol(call("IPMT", 1.0, 0.5, 1.0), 0.0, 1e-10);
+    close_tol(call("IPMT", 1.1, 12.0, 0.0), -49.69272480229204, 1e-10);
+    close_tol(call("PPMT", 1.0, 12.0, 1.0), -107.45277144839562, 1e-10);
+    close_tol(call("PPMT", 12.0, 12.0, 0.0), -107.45277144839564, 1e-10);
+    close_tol(call("PPMT", 12.1, 12.0, 0.0), -107.97831631280856, 1e-10);
+    close_tol(call("PPMT", 12.9, 12.0, 1.0), -106.92978448091925, 1e-10);
+    close_tol(call("PPMT", 13.0, 12.9, 0.0), -102.44808052168624, 1e-10);
+    close_tol(call("PPMT", 1.0, 0.5, 0.0), -2024.695076595959, 1e-10);
+    close_tol(call("PPMT", 1.0, 0.5, 1.0), -1975.9000729485324, 1e-10);
+    close_tol(call("PPMT", 1.1, 12.0, 0.0), -63.13268521852336, 1e-10);
 }
