@@ -12,7 +12,7 @@ use craft::ui::primitives::{
     ContentPainterCx, LoadedPicture, Priority, Revision, StateLook, ThumbPaint, ThumbRender, ThumbRequest, ThumbSource, ThumbnailOptions, Thumbnails,
 };
 use craft::ui::runtime::env::Label;
-use craft::ui::tile_grid::{CaptionPlace, ColumnRule, Tile, TileGrid, TilePartEvent};
+use craft::ui::tile_grid::{CaptionPlace, ColumnRule, PictureEdge, Tile, TileGrid, TilePartEvent};
 use deckcraft_color::ColorScheme;
 use deckcraft_engine::Selection;
 use deckcraft_engine::cmd::ideas;
@@ -125,6 +125,7 @@ fn grid(
         .id_salt(salt)
         .column_rule(ColumnRule::Exactly(1))
         .caption(CaptionPlace::None)
+        .picture_edge(PictureEdge::Framed)
         .aspect(aspect)
         .select(SelectMode::None)
         .activate(ActivateOn::Click)
