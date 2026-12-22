@@ -53,6 +53,35 @@ pub fn is_dark(app: &SuiteApp, ctx: &egui::Context) -> bool {
     }
 }
 
+/// The colours of the shell's own windows (Settings, What's new, questions): clear text on
+/// [`palette`]'s backgrounds in both modes, whatever the document's own style is.
+pub fn visuals(dark: bool) -> egui::Visuals {
+    let mut v = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
+    let (text, weak, strong) = if dark {
+        (Color32::from_gray(222), Color32::from_gray(168), Color32::WHITE)
+    } else {
+        (Color32::from_gray(38), Color32::from_gray(96), Color32::BLACK)
+    };
+    v.widgets.noninteractive.fg_stroke.color = text;
+    v.widgets.inactive.fg_stroke.color = text;
+    v.widgets.hovered.fg_stroke.color = strong;
+    v.widgets.active.fg_stroke.color = strong;
+    v.widgets.open.fg_stroke.color = strong;
+    v.weak_text_color = Some(weak);
+    if dark {
+        // Buttons stand out from the dark cards.
+        for (w, g) in [(&mut v.widgets.inactive, 66), (&mut v.widgets.hovered, 82), (&mut v.widgets.active, 92)] {
+            w.weak_bg_fill = Color32::from_gray(g);
+            w.bg_fill = Color32::from_gray(g);
+        }
+    }
+    let pal = palette(dark);
+    v.window_fill = pal.page;
+    v.panel_fill = pal.page;
+    v.window_stroke.color = pal.border;
+    v
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub enum Glyph {
     Plus,

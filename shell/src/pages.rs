@@ -90,7 +90,7 @@ impl SuiteApp {
         let pal = crate::tabbar::palette(dark);
         // Draw in the theme the cards use, whatever the document's own style is.
         let mut style = (*ctx.global_style()).clone();
-        style.visuals = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
+        style.visuals = crate::tabbar::visuals(dark);
         {
             let w = &mut style.visuals.widgets;
             for x in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
@@ -121,7 +121,7 @@ impl SuiteApp {
             }
         };
         egui::Area::new(egui::Id::new("craft_settings_full")).order(egui::Order::Foreground).fixed_pos(screen.min).constrain(false).show(ctx, |ui| {
-            *ui.visuals_mut() = style.visuals.clone();
+            ui.set_style(style.clone());
             ui.set_clip_rect(screen);
             // Covers the app: nothing behind it gets a click.
             ui.allocate_rect(screen, egui::Sense::click_and_drag());

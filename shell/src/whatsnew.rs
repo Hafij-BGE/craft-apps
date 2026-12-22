@@ -11,6 +11,8 @@ const NEW_RED: Color32 = Color32::from_rgb(229, 57, 53);
 /// How long the newest release's changes carry the NEW tag.
 const NEW_FOR_SECS: u64 = 3 * 24 * 3600;
 const SHOWN: usize = 4;
+/// The card's inner width; long lines wrap in it.
+const WIDTH: f32 = 540.0;
 
 /// One change line: its label (New, Improved, Fixed, Removed) and text.
 pub struct Change {
@@ -76,28 +78,35 @@ fn pill(ui: &mut egui::Ui, text: &str, fill: Color32, size: f32) {
 }
 
 /// One change: [NEW] [kind] text, the text wrapping beside the labels; `**bold**` in the accent colour.
-fn change_row(ui: &mut egui::Ui, c: &Change, tag_new: bool) {
+fn change_row(ui: &mut egui::Ui, c: &Change, tag_new: bool, right: f32) {
     let normal = ui.visuals().text_color();
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         if tag_new {
             pill(ui, "NEW", NEW_RED, 10.5);
         }
+        // Lighter ink on the dark card, so the labels and the bold words stay readable.
+        let dark = ui.visuals().dark_mode;
+        let ink = |c: Color32| if dark { c.lerp_to_gamma(Color32::WHITE, 0.45) } else { c };
         let kind = kind_color(&c.kind);
         egui::Frame::NONE.fill(kind.gamma_multiply(0.16)).corner_radius(8).inner_margin(egui::Margin::symmetric(7, 2)).show(ui, |ui| {
-            ui.label(RichText::new(&c.kind).color(kind).size(11.5).strong());
+            ui.label(RichText::new(&c.kind).color(ink(kind)).size(11.5).strong());
         });
         let font = FontId::proportional(14.0);
         let mut job = LayoutJob::default();
-        job.wrap.max_width = ui.available_width();
+        let width = (right - ui.cursor().left()).max(120.0);
+        job.wrap.max_width = width;
         for (i, part) in c.text.split("**").enumerate() {
             if part.is_empty() {
                 continue;
             }
-            let color = if i % 2 == 1 { ACCENT } else { normal };
+            let color = if i % 2 == 1 { ink(ACCENT) } else { normal };
             job.append(part, 0.0, egui::TextFormat { font_id: font.clone(), color, ..Default::default() });
         }
-        ui.add(egui::Label::new(job));
+        ui.allocate_ui_with_layout(egui::vec2(width, 0.0), Layout::top_down(Align::Min), |ui| {
+            ui.set_max_width(width);
+            ui.add(egui::Label::new(job).wrap());
+        });
     });
     ui.add_space(5.0);
 }
@@ -132,8 +141,9 @@ impl SuiteApp {
             .corner_radius(18)
             .inner_margin(26)
             .shadow(egui::Shadow { offset: [0, 10], blur: 36, spread: 0, color: Color32::from_black_alpha(80) });
-        egui::Window::new("whats_new").title_bar(false).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).frame(frame).show(ctx, |ui| {
-            ui.set_width(480.0);
+        egui::Window::new("whats_new").title_bar(false).collapsible(false).resizable(false).default_width(WIDTH).max_width(WIDTH).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).frame(frame).show(ctx, |ui| {
+            ui.set_width(WIDTH);
+            let right = ui.max_rect().left() + WIDTH - 24.0;
             ui.horizontal(|ui| {
                 ui.label(RichText::new("What's new").size(26.0).strong());
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -142,17 +152,17 @@ impl SuiteApp {
             });
             ui.label(RichText::new("Word, PowerPoint and Excel").weak());
             ui.add_space(14.0);
-            egui::ScrollArea::vertical().max_height(380.0).auto_shrink([false, true]).show(ui, |ui| {
-                ui.set_width(ui.available_width());
+            egui::ScrollArea::vertical().max_height((ctx.content_rect().height() - 300.0).clamp(160.0, 420.0)).auto_shrink([false, true]).show(ui, |ui| {
+                ui.set_max_width(WIDTH);
                 for (n, e) in shown.iter().enumerate() {
                     let card = egui::Frame::NONE.fill(if n == 0 { ACCENT.gamma_multiply(0.07) } else { pal.card }).stroke(Stroke::new(1.0, pal.border)).corner_radius(12).inner_margin(14);
                     card.show(ui, |ui| {
-                        ui.set_width(ui.available_width());
+                        ui.set_width(WIDTH - 40.0);
                         let head = RichText::new(format!("{}   {}", e.version, e.date)).size(15.0).strong();
                         egui::CollapsingHeader::new(head).id_salt(("whats_new_rel", n)).default_open(n == 0).show(ui, |ui| {
                             ui.add_space(4.0);
                             for c in &e.changes {
-                                change_row(ui, c, n == 0 && tags);
+                                change_row(ui, c, n == 0 && tags, right);
                             }
                         });
                     });

@@ -24,7 +24,7 @@ fn share_dir() -> std::path::PathBuf {
 pub fn installed_version() -> String {
     std::fs::read_to_string(share_dir().join("VERSION"))
         .map(|s| s.trim().to_string())
-        .unwrap_or_else(|_| format!("{} (development build)", env!("CARGO_PKG_VERSION")))
+        .unwrap_or_else(|_| format!("{} (development build)", include_str!("../../VERSION").trim()))
 }
 
 /// The upstream apps this build was made from, one per line (written by build-deb.sh).

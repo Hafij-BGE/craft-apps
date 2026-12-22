@@ -2,6 +2,12 @@
 
 Newest first. A heading is `## <version> · <date>`; each line starts with New, Improved, Fixed or Removed. Each release's notes on GitHub show its own entry and the two before it.
 
+## 1.16 · 2026-12-22
+
+- Fixed: **What's new** is readable in light and dark mode in Word and PowerPoint. It is a compact card again, long lines wrap, and it shows the right version.
+- Fixed: messages, save questions and lists opened from **Settings** use clear text in light and dark mode.
+- Improved: stronger text and full-size pill buttons in **Settings**.
+
 ## 1.15 · 2026-12-22
 
 - Improved: Word, PowerPoint and Excel now follow the latest upstream editors (WordCraft, DeckCraft and GridCraft as of 22 December 2026), with their newest features and fixes.

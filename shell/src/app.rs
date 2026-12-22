@@ -773,7 +773,7 @@ impl SuiteApp {
             .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -36.0))
             .order(egui::Order::Foreground)
             .show(ui.ctx(), |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                egui::Frame::popup(&ui.ctx().global_style()).show(ui, |ui| {
                     ui.label(text);
                 });
             });
@@ -1068,10 +1068,17 @@ impl eframe::App for SuiteApp {
         if in_app_title && end > 0.0 {
             self.top_right(&ctx, area, title_h, controls);
         }
+        // The shell's own windows, and the lists they open, use the shell's colours: the document's
+        // style (Word and PowerPoint set their own) gave light text on a light window. Put back after.
+        let doc_style = ctx.global_style();
+        let mut shell_style = (*doc_style).clone();
+        shell_style.visuals = crate::tabbar::visuals(crate::tabbar::is_dark(self, &ctx));
+        ctx.set_global_style(shell_style);
         self.show_prompt(&ctx);
         self.settings_window(&ctx);
         self.whatsnew_window(&ctx);
         self.show_toast(ui);
+        ctx.set_global_style(doc_style);
         if self.integrated() && !presenting {
             self.window_frame(&ctx);
         }
