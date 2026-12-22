@@ -351,17 +351,10 @@ pub(super) fn home(row: &mut RibbonRow<'_>, app: &mut WordApp) {
         icon_only(ui, |ui| {
             two_rows(ui, |ui, at| {
                 if at == 0 {
-                    let mut family = st.get("font").and_then(Value::as_str).unwrap_or("").to_string();
-                    let out = crate::widgets::font_box(ui, app, tl!("Font").to_string(), &mut family);
-                    painted_ibeam_over(ui, &out.edit.response);
-                    if let Some(f) = out.picked {
-                        let _ = app.run("format.font", json!({"name": f}));
-                    }
+                    font_family_box(ui, app, st.get("font").and_then(Value::as_str).unwrap_or(""));
                     // Craft Suite: a gap between the font box and the size box; the row's no-gap spacing is for its small
                     // buttons, and with the missing-font sign the two boxes ran into each other.
                     ui.add_space(FONT_BOX_GAP);
-
-                    font_family_box(ui, app, st.get("font").and_then(Value::as_str).unwrap_or(""));
                     // Given, not bound: a bound local rebuilt from the engine each frame cancels the typed draft (#8921).
                     let size = st.get("size").and_then(Value::as_f64).map(format_font_size).unwrap_or_default();
                     font_size_box(ui, app, &size);

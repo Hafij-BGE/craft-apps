@@ -163,8 +163,6 @@ fn activated<K, E>(events: Vec<CollectionEvent<K, E>>) -> Vec<K> {
 struct MenuChoice {
     about: Cell<bool>,
     discord: Cell<bool>,
-    /// The suite's "Office settings" row under Options.
-    office: Cell<bool>,
 }
 
 /// The File page, shown in the shell's page slot: the side menu and the active page. Without a
@@ -212,9 +210,6 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut BodyCx<'_>, app: &mut WordApp) {
             page_body(ui, app, &current);
         });
     });
-    if choice.office.get() {
-        ctx.data_mut(|d| d.insert_temp(egui::Id::new("craft_office_settings"), true));
-    }
     if choice.about.get() {
         let _ = crate::dialogs::open(app, "about", &json!({}));
     }
@@ -365,15 +360,9 @@ fn page_rows(ui: &mut Ui, current: &str, has_document: bool) {
             .show(ui);
     }
     // The suite's shared settings, as its own row under Options (it opens a window, not a page).
-    let office = Button::new(label("Office settings"))
-        .id_salt("backstage-office-settings")
-        .icon(crate::icons::spec("options"))
-        .variant(Variant::GHOST)
-        .sizing(Sizing::FillWidth)
-        .align(HAlign::Start)
-        .show(ui);
+    let office = menu_button("Office settings", crate::icons::id("options")).id_salt("backstage-office-settings").show(ui);
     if clicked(&office) {
-        choice.office.set(true);
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("craft_office_settings"), true));
     }
 }
 

@@ -5,6 +5,7 @@ Newest first. A heading is `## <version> · <date>`; each line starts with New, 
 ## 1.15 · 2026-12-22
 
 - Improved: Word, PowerPoint and Excel now follow the latest upstream editors (WordCraft, DeckCraft and GridCraft as of 22 December 2026), with their newest features and fixes.
+- Fixed: Word's Home tab shows one font box, not two.
 
 ## 1.14 · 2026-12-15
 
