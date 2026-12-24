@@ -20,6 +20,10 @@ Craft Suite (the same apps in one tabbed window) stays a separate project.
 - `upstream/` the three ArtCraft apps as git subtrees, with the Craft Suite changes
 - `packaging/build-deb.sh` builds the .deb files; `scripts/check-fixes.sh` checks `docs/FIXES.md`
 
+## Privacy
+
+Once a day the app tells the developer that one more device uses it, so the number of users is known. It sends four things: the app's name, its version, the system and a code. The code is a hash of the app, the month and the device's own machine number, so it cannot be turned back into a device and is a different one every month. No name, account, file or address is sent or stored. A new device waits 24 hours before the first time. Turn it off with **Count this device** in **Settings**; it is one switch for the three apps.
+
 ## Build
 
 ```bash

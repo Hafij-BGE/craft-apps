@@ -40,6 +40,11 @@ pub fn run() -> std::process::ExitCode {
         return std::process::ExitCode::SUCCESS;
     }
     hosts::init_once();
+    if let Some(shared) = settings::shared_path() {
+        let id = Kind::THIS.counter_id();
+        let version = crate::whatsnew::current_version();
+        crate::counter::start(id, version, shared.with_file_name(format!("device-count-{id}.json")), || settings::Settings::load().count_device);
+    }
 
     let viewport = egui::ViewportBuilder::default()
         .with_title(Kind::THIS.app_name())

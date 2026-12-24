@@ -40,6 +40,15 @@ impl Kind {
         }
     }
 
+    /// The app's name at the developer's counter (src/counter.rs).
+    pub fn counter_id(self) -> &'static str {
+        match self {
+            Kind::Word => "reefora-writer",
+            Kind::Deck => "reefora-slides",
+            _ => "reefora-sheets",
+        }
+    }
+
     /// What the app makes, for the Home page and menus.
     pub fn noun(self) -> &'static str {
         match self {

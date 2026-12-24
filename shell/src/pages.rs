@@ -391,6 +391,8 @@ impl SuiteApp {
                         ui.label(".");
                     });
                     switch(ui, &mut self.settings.check_updates_on_start, "Check for updates at start");
+                    switch(ui, &mut self.settings.count_device, crate::counter::SETTING);
+                    ui.label(RichText::new(crate::counter::SETTING_HINT).size(12.0).weak());
                 });
                         }
                     }

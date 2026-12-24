@@ -2,6 +2,10 @@
 
 Newest first. A heading is `## <version> · <date>`; each line starts with New, Improved, Fixed or Removed. Each release's notes on GitHub show its own entry and the two before it.
 
+## 1.18 · 2026-12-24
+
+- New: each app counts how many devices use it. Once a day it sends its version, the system and a code that changes every month, no name and no documents. Turn it off with **Count this device** in **Settings**.
+
 ## 1.17 · 2026-12-24
 
 - New: the apps have new names. Word is now **Reefora Writer**, PowerPoint is **Reefora Slides** and Excel is **Reefora Sheets**. Searching for the old names still finds them.

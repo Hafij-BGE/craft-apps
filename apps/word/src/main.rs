@@ -8,6 +8,8 @@
 mod ai;
 #[path = "../../../shell/src/app.rs"]
 mod app;
+#[path = "../../../shell/src/counter.rs"]
+mod counter;
 #[path = "../../../shell/src/ctxmenu.rs"]
 mod ctxmenu;
 #[path = "../../../shell/src/doctabs.rs"]
