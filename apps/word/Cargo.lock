@@ -2814,6 +2814,7 @@ dependencies = [
  "winresource",
  "wl-clipboard-rs",
  "wordcraft-control-key",
+ "wordcraft-doc",
  "wordcraft-engine",
  "wordcraft-fonts",
  "wordcraft-geom",
