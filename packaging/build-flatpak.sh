@@ -62,6 +62,7 @@ Type=Application
 Name=$(app_name "$app")
 GenericName=$(app_generic "$app")
 Comment=$(app_desc "$app")
+Keywords=$(app_keywords "$app")
 Exec=craft-$app %F
 Icon=$id
 Terminal=false

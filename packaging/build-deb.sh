@@ -45,6 +45,7 @@ Type=Application
 Name=$(app_name "$app")
 GenericName=$(app_generic "$app")
 Comment=$(app_desc "$app")
+Keywords=$(app_keywords "$app")
 Exec=craft-$app %F
 TryExec=craft-$app
 Icon=craft-$app
@@ -87,8 +88,8 @@ Recommends: libwayland-client0, libx11-6, libx11-xcb1, libxcursor1, libxi6, libx
 Section: editors
 Priority: optional
 Description: $(app_name "$app") ($(app_desc "$app"))
- $(app_name "$app") is ArtCraft's $(echo "$up" | sed 's/./\U&/') with Ask AI (chat and web sign-in shared with the other Craft apps),
- the Craft right-click menu and one shared set of fonts.
+ $(app_name "$app") is ArtCraft's $(echo "$up" | sed 's/./\U&/') with Ask AI (chat and web sign-in shared with the other Reefora office apps),
+ the Craft right-click menu and one shared set of fonts. Earlier name: Craft $(app_old_name "$app").
  .
  Created by Md. Hafijur Rahman. Source: $up by ArtCraft (https://github.com/storytold).
 EOF
@@ -121,7 +122,7 @@ Maintainer: $MAINTAINER
 Installed-Size: $SIZE
 Section: fonts
 Priority: optional
-Description: Fonts shared by Craft Word, PowerPoint and Excel
+Description: Fonts shared by Reefora Writer, Slides and Sheets
  The craft-fonts the three apps map at run time from $FONTS_SHARED, held once.
 EOF
   local OUT="$DIST/craft-apps-fonts_${FILE_VERSION}_all.deb"

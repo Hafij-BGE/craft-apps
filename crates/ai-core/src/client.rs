@@ -73,7 +73,7 @@ fn send(provider: Provider, key: &str, method: &str, path: &str, body: Option<&V
     let result = if method == "POST" {
         let mut req = agent().post(&url).header("Authorization", &auth).header("Content-Type", "application/json");
         if provider == Provider::OpenRouter {
-            req = req.header("X-OpenRouter-Title", "Craft Suite");
+            req = req.header("X-OpenRouter-Title", "Reefora Office");
         }
         req.send(serde_json::to_vec(body.unwrap_or(&json!({}))).unwrap_or_default())
     } else {

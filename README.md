@@ -1,6 +1,7 @@
-# Craft Apps
+# Reefora Writer, Slides and Sheets
 
-**Word**, **PowerPoint** and **Excel** as three separate desktop apps (Linux .deb), built from
+**Reefora Writer**, **Reefora Slides** and **Reefora Sheets** (earlier Craft Word, Craft PowerPoint and Craft
+Excel) as three separate desktop apps (Linux .deb), built from
 ArtCraft's [WordCraft](https://github.com/storytold/wordcraft),
 [DeckCraft](https://github.com/storytold/deckcraft) and
 [GridCraft](https://github.com/storytold/gridcraft) (MIT or Apache-2.0).

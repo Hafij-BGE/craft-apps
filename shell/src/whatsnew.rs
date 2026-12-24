@@ -150,7 +150,7 @@ impl SuiteApp {
                     pill(ui, &format!("v{cur}"), ACCENT, 13.0);
                 });
             });
-            ui.label(RichText::new("Word, PowerPoint and Excel").weak());
+            ui.label(RichText::new("Reefora Writer, Slides and Sheets").weak());
             ui.add_space(14.0);
             egui::ScrollArea::vertical().max_height((ctx.content_rect().height() - 300.0).clamp(160.0, 420.0)).auto_shrink([false, true]).show(ui, |ui| {
                 ui.set_max_width(WIDTH);

@@ -6,8 +6,8 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../assets/craft-suite.ico")
-        .set("ProductName", "Word")
-        .set("FileDescription", "Word: WordCraft by ArtCraft with Ask AI and shared fonts")
+        .set("ProductName", "Reefora Writer")
+        .set("FileDescription", "Reefora Writer: WordCraft by ArtCraft with Ask AI and shared fonts")
         .set("CompanyName", "Md. Hafijur Rahman")
         .set("OriginalFilename", "craft-word.exe")
         .set("InternalName", "craft-word");

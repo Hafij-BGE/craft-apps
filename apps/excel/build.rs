@@ -6,8 +6,8 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../assets/craft-suite.ico")
-        .set("ProductName", "Excel")
-        .set("FileDescription", "Excel: GridCraft by ArtCraft with Ask AI and shared fonts")
+        .set("ProductName", "Reefora Sheets")
+        .set("FileDescription", "Reefora Sheets: GridCraft by ArtCraft with Ask AI and shared fonts")
         .set("CompanyName", "Md. Hafijur Rahman")
         .set("OriginalFilename", "craft-excel.exe")
         .set("InternalName", "craft-excel");

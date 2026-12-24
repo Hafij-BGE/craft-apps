@@ -6,8 +6,8 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../assets/craft-suite.ico")
-        .set("ProductName", "PowerPoint")
-        .set("FileDescription", "PowerPoint: DeckCraft by ArtCraft with Ask AI and shared fonts")
+        .set("ProductName", "Reefora Slides")
+        .set("FileDescription", "Reefora Slides: DeckCraft by ArtCraft with Ask AI and shared fonts")
         .set("CompanyName", "Md. Hafijur Rahman")
         .set("OriginalFilename", "craft-powerpoint.exe")
         .set("InternalName", "craft-powerpoint");

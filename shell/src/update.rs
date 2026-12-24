@@ -131,7 +131,7 @@ impl Updater {
                     ui.label(format!("Update available: {current} → {latest}"));
                 }
                 Status::Installed(v) => {
-                    ui.label(format!("Updated to {v}. Restart Craft Suite to use it."));
+                    ui.label(format!("Updated to {v}. Restart {} to use it.", crate::kind::Kind::THIS.app_name()));
                 }
                 Status::Failed(e) => {
                     ui.colored_label(ui.visuals().error_fg_color, format!("Update: {e}"));

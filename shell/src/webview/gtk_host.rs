@@ -61,7 +61,7 @@ pub fn parent_of(frame: &eframe::Frame) -> Result<u64, String> {
     match frame.window_handle().map(|h| h.as_raw()) {
         Ok(RawWindowHandle::Xlib(h)) => Ok(h.window as u64),
         Ok(RawWindowHandle::Xcb(h)) => Ok(h.window.get() as u64),
-        Ok(_) => Err("The web view needs the X11 window: start Craft Suite without CRAFT_SUITE_WAYLAND.".into()),
+        Ok(_) => Err("The web view needs the X11 window: start the app without CRAFT_SUITE_WAYLAND.".into()),
         Err(e) => Err(format!("Web view: no window ({e})")),
     }
 }

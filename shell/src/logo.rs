@@ -1,16 +1,18 @@
 //! The suite's logo (Settings › Window › Logo): the window icon, the Home and Settings tab
 //! icons, and on Linux the icon of the desktop's launchers. Classic is the icon the suite
-//! installs with; the others live in `assets/logos` as SVG sources and 256 px renders.
+//! installs with: the running app's own icon. The others live in `assets/logos` as SVG
+//! sources and 256 px renders.
 
 use image::imageops::FilterType;
 
+use crate::kind::Kind;
 use crate::settings::Logo;
 
 impl Logo {
     /// The logo at 256 px, as PNG.
     pub fn png(self) -> &'static [u8] {
         match self {
-            Logo::Classic => include_bytes!("../../assets/hicolor/256x256/apps/craft-suite.png"),
+            Logo::Classic => Kind::THIS.logo_png(),
             Logo::Tiles => include_bytes!("../../assets/logos/tiles-256.png"),
             Logo::Ring => include_bytes!("../../assets/logos/ring-256.png"),
             Logo::Sheets => include_bytes!("../../assets/logos/sheets-256.png"),
@@ -22,7 +24,7 @@ impl Logo {
     /// The logo as SVG, for the desktop's scalable icon.
     pub fn svg(self) -> &'static str {
         match self {
-            Logo::Classic => include_str!("../../assets/hicolor/scalable/apps/craft-suite.svg"),
+            Logo::Classic => Kind::THIS.logo_svg(),
             Logo::Tiles => include_str!("../../assets/logos/tiles.svg"),
             Logo::Ring => include_str!("../../assets/logos/ring.svg"),
             Logo::Sheets => include_str!("../../assets/logos/sheets.svg"),

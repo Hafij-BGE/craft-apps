@@ -1,6 +1,14 @@
 # Per app: cargo dir, upstream, binary, display name, desktop details. Sourced by build-deb.sh.
 app_up()   { case "$1" in word) echo wordcraft;; powerpoint) echo deckcraft;; excel) echo gridcraft;; esac; }
-app_name() { case "$1" in word) echo Word;; powerpoint) echo PowerPoint;; excel) echo Excel;; esac; }
+app_name() { case "$1" in word) echo "Reefora Writer";; powerpoint) echo "Reefora Slides";; excel) echo "Reefora Sheets";; esac; }
+# The name before Reefora. Windows install folders and file type ids keep it, so an update replaces the old version.
+app_old_name() { case "$1" in word) echo Word;; powerpoint) echo PowerPoint;; excel) echo Excel;; esac; }
+# Search words for the launcher, with the earlier names.
+app_keywords() { case "$1" in
+  word) echo "Word;Craft Word;Craft Suite;WordCraft;Document;";;
+  powerpoint) echo "PowerPoint;Craft PowerPoint;Craft Suite;DeckCraft;Presentation;";;
+  excel) echo "Excel;Craft Excel;Craft Suite;GridCraft;Spreadsheet;";;
+  esac; }
 app_icon() { case "$1" in word) echo word;; powerpoint) echo slide;; excel) echo sheet;; esac; }
 app_generic() { case "$1" in word) echo "Word Processor";; powerpoint) echo "Presentation";; excel) echo "Spreadsheet";; esac; }
 app_cats() { case "$1" in word) echo "Office;WordProcessor;";; powerpoint) echo "Office;Presentation;";; excel) echo "Office;Spreadsheet;";; esac; }

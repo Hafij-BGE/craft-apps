@@ -183,11 +183,11 @@ jobs:
         run: |
           # The notes: this version's CHANGELOG.md entry and the two before it.
           bash scripts/changelog-notes.sh "$GITHUB_REF_NAME" > notes.md
-          [ -s notes.md ] || echo "Craft Apps ${GITHUB_REF_NAME#v}" > notes.md
+          [ -s notes.md ] || echo "Reefora Writer, Slides and Sheets ${GITHUB_REF_NAME#v}" > notes.md
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
           else
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Craft Apps ${GITHUB_REF_NAME#v}" --notes-file notes.md
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Reefora Writer, Slides and Sheets ${GITHUB_REF_NAME#v}" --notes-file notes.md
           fi
           gh release upload "$GITHUB_REF_NAME" dist/*.deb dist/*.rpm dist/*.flatpak --clobber --repo "$GITHUB_REPOSITORY"
       - name: Start the Windows build

@@ -2,6 +2,12 @@
 
 Newest first. A heading is `## <version> · <date>`; each line starts with New, Improved, Fixed or Removed. Each release's notes on GitHub show its own entry and the two before it.
 
+## 1.17 · 2026-12-24
+
+- New: the apps have new names. Word is now **Reefora Writer**, PowerPoint is **Reefora Slides** and Excel is **Reefora Sheets**. Searching for the old names still finds them.
+- Improved: the icon you know stays, with a small coral added.
+- Improved: this update installs over the old version. Your settings, recent files, fonts and documents stay as they are.
+
 ## 1.16 · 2026-12-22
 
 - Fixed: **What's new** is readable in light and dark mode in Word and PowerPoint. It is a compact card again, long lines wrap, and it shows the right version.

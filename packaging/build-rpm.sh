@@ -46,6 +46,7 @@ Type=Application
 Name=$(app_name "$app")
 GenericName=$(app_generic "$app")
 Comment=$(app_desc "$app")
+Keywords=$(app_keywords "$app")
 Exec=craft-$app %F
 TryExec=craft-$app
 Icon=craft-$app
@@ -85,7 +86,7 @@ URL:            https://github.com/Hafij-BGE/craft-apps
 Requires:       gtk3, webkit2gtk4.1, libxkbcommon, libxkbcommon-x11, alsa-lib
 
 %description
-$(app_name "$app") is ArtCraft's $(echo "$up" | sed 's/./\U&/') with Ask AI (chat and web sign-in shared with the other Craft apps),
+$(app_name "$app") is ArtCraft's $(echo "$up" | sed 's/./\U&/') with Ask AI (chat and web sign-in shared with the other Reefora office apps),
 the Craft right-click menu and one shared set of fonts.
 
 %install
@@ -149,13 +150,13 @@ build_fonts() {
 Name:           craft-apps-fonts
 Version:        $RPM_VERSION
 Release:        1
-Summary:        Fonts shared by Craft Word, PowerPoint and Excel
+Summary:        Fonts shared by Reefora Writer, Slides and Sheets
 License:        OFL-1.1
 BuildArch:      noarch
 URL:            https://github.com/Hafij-BGE/craft-apps
 
 %description
-The craft-fonts the three Craft Apps map at run time from $FONTS_SHARED, held once.
+The craft-fonts the three Reefora office apps map at run time from $FONTS_SHARED, held once.
 
 %install
 cp -a "$STAGE"/* %{buildroot}/

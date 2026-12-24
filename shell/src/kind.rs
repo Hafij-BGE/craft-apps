@@ -32,9 +32,9 @@ impl Kind {
     /// The app's name.
     pub fn app_name(self) -> &'static str {
         match self {
-            Kind::Word => "Word",
-            Kind::Deck => "PowerPoint",
-            Kind::Grid => "Excel",
+            Kind::Word => "Reefora Writer",
+            Kind::Deck => "Reefora Slides",
+            Kind::Grid => "Reefora Sheets",
             Kind::Home => "Home",
             Kind::Settings => "Settings",
         }
@@ -88,6 +88,26 @@ impl Kind {
     pub fn for_path(path: &str) -> Option<Kind> {
         let ext = std::path::Path::new(path).extension()?.to_str()?.to_ascii_lowercase();
         Kind::APPS.into_iter().find(|k| k.extensions().contains(&ext.as_str()))
+    }
+
+    /// The app's icon at 256 px, for the window and the Settings page.
+    pub fn logo_png(self) -> &'static [u8] {
+        match self {
+            Kind::Word => include_bytes!("../../assets/hicolor/256x256/apps/craft-suite-word.png"),
+            Kind::Deck => include_bytes!("../../assets/hicolor/256x256/apps/craft-suite-slide.png"),
+            Kind::Grid => include_bytes!("../../assets/hicolor/256x256/apps/craft-suite-sheet.png"),
+            Kind::Home | Kind::Settings => include_bytes!("../../assets/hicolor/256x256/apps/craft-suite.png"),
+        }
+    }
+
+    /// The app's icon as SVG.
+    pub fn logo_svg(self) -> &'static str {
+        match self {
+            Kind::Word => include_str!("../../assets/hicolor/scalable/apps/craft-suite-word.svg"),
+            Kind::Deck => include_str!("../../assets/hicolor/scalable/apps/craft-suite-slide.svg"),
+            Kind::Grid => include_str!("../../assets/hicolor/scalable/apps/craft-suite-sheet.svg"),
+            Kind::Home | Kind::Settings => include_str!("../../assets/hicolor/scalable/apps/craft-suite.svg"),
+        }
     }
 
     pub fn icon_png(self) -> &'static [u8] {

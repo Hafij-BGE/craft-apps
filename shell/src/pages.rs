@@ -137,7 +137,7 @@ impl SuiteApp {
             ui.scope_builder(egui::UiBuilder::new().max_rect(top.shrink2(vec2(24.0, 0.0))), |ui| {
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     ui.label(RichText::new("Settings").size(22.0).strong());
-                    ui.label(RichText::new(format!("{} · shared by Word, PowerPoint and Excel", crate::kind::Kind::THIS.app_name())).weak());
+                    ui.label(RichText::new(format!("{} · shared by Reefora Writer, Slides and Sheets", crate::kind::Kind::THIS.app_name())).weak());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let x = egui::Button::new(RichText::new("Close").size(14.0).strong().color(egui::Color32::WHITE)).fill(ACCENT).corner_radius(18).min_size(vec2(96.0, 36.0));
                         if ui.add(x).on_hover_text("Esc").clicked() {
@@ -197,14 +197,14 @@ impl SuiteApp {
                                     }
                                     ui.vertical(|ui| {
                                         ui.label(RichText::new(crate::kind::Kind::THIS.app_name()).size(26.0).strong().color(egui::Color32::WHITE));
-                                        ui.label(RichText::new("One set of settings for Word, PowerPoint and Excel").color(egui::Color32::from_white_alpha(220)));
+                                        ui.label(RichText::new("One set of settings for Reefora Writer, Slides and Sheets").color(egui::Color32::from_white_alpha(220)));
                                     });
                                 });
                             });
                 card(
                     ui,
                     &pal,
-                    "Shared by Word, PowerPoint and Excel",
+                    "Shared by Reefora Writer, Slides and Sheets",
                     "Change a setting here once: the other two apps follow within a second. No other install is needed.",
                     |ui| {
                         let path = crate::settings::shared_path().map(|p| p.display().to_string()).unwrap_or_else(|| "(no settings folder found)".into());
