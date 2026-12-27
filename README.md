@@ -31,7 +31,7 @@ packaging/build-deb.sh            # all three apps + fonts, into dist/
 packaging/build-deb.sh word       # one app
 ```
 
-Install `craft-apps-fonts` first (the apps depend on it); App Hub does it for you.
+Install `craft-apps-fonts` first (the apps depend on it); Reefora Hub does it for you.
 Created by Md. Hafijur Rahman.
 
 ## Release

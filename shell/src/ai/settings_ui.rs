@@ -37,7 +37,7 @@ fn read_voice(ai: &mut super::Ai, ui: &mut Ui) {
     ui.horizontal_wrapped(|ui| {
         ui.label("Read aloud voice");
         if voices.is_empty() {
-            ui.label(RichText::new("none: add Piper voices in Inkwell PDF (Settings › Read aloud)").size(12.5).weak());
+            ui.label(RichText::new("none: add Piper voices in Reefora PDF (Settings › Read aloud)").size(12.5).weak());
             return;
         }
         let shown = if voices.contains(&ai.config.read_voice) { ai.config.read_voice.clone() } else { "Automatic".to_string() };

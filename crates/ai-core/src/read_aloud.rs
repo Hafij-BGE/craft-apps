@@ -64,8 +64,8 @@ impl Reader {
     /// Starts reading `text` aloud (stopping what was being read). Err: why it can't.
     pub fn speak(&mut self, text: &str, voice: &str, repaint: impl Fn() + Send + 'static) -> Result<(), String> {
         self.stop();
-        let dir = piper_dir().ok_or("Read aloud uses the Piper voices of Inkwell PDF: install one there (Settings › Read aloud).")?;
-        let voice = pick_voice(voice).ok_or("No Piper voice is installed. Add one in Inkwell PDF (Settings › Read aloud).")?;
+        let dir = piper_dir().ok_or("Read aloud uses the Piper voices of Reefora PDF: install one there (Settings › Read aloud).")?;
+        let voice = pick_voice(voice).ok_or("No Piper voice is installed. Add one in Reefora PDF (Settings › Read aloud).")?;
         let parts = sentences(text);
         if parts.is_empty() {
             return Err("There is no text to read.".into());

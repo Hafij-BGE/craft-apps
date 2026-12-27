@@ -47,6 +47,8 @@ mod system;
 mod tabbar;
 #[path = "../../../shell/src/uifont.rs"]
 mod uifont;
+#[path = "../../../shell/src/release.rs"]
+mod release;
 #[path = "../../../shell/src/update.rs"]
 mod update;
 #[cfg(feature = "webview")]

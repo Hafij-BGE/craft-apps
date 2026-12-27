@@ -307,7 +307,8 @@ pub struct Settings {
     pub middle_click_closes: bool,
     pub double_click_bar_new_tab: bool,
     pub confirm_quit_with_tabs: bool,
-    pub check_updates_on_start: bool,
+    /// Look for a new version once a day (src/update.rs).
+    pub check_updates: bool,
     /// Count this device once a day (src/counter.rs); one switch for the three apps.
     pub count_device: bool,
     /// The suite's keyboard shortcuts (Ctrl+Alt+PageUp/PageDown and the rest; see Settings).
@@ -388,7 +389,7 @@ impl Default for Settings {
             middle_click_closes: true,
             double_click_bar_new_tab: true,
             confirm_quit_with_tabs: false,
-            check_updates_on_start: false,
+            check_updates: true,
             count_device: true,
             shortcuts: true,
             ctrl_n_new_tab: true,

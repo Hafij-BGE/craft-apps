@@ -193,7 +193,7 @@ impl SuiteApp {
             prompt: None,
             allow_close: false,
             close_requested: false,
-            updater: update::Updater::new(),
+            updater: update::Updater::default(),
             fontbar: Default::default(),
             font_progress: Default::default(),
             #[cfg(feature = "ai")]
@@ -261,8 +261,8 @@ impl SuiteApp {
             app.push_tab(doc);
         }
         app.active = app.tabs.first().map_or(1, |t| t.id);
-        if app.settings.check_updates_on_start {
-            app.updater.start(ctx, false);
+        if app.settings.check_updates {
+            app.updater.daily(ctx);
         }
         app
     }
@@ -1077,6 +1077,7 @@ impl eframe::App for SuiteApp {
         self.show_prompt(&ctx);
         self.settings_window(&ctx);
         self.whatsnew_window(&ctx);
+        self.update_window(&ctx);
         self.show_toast(ui);
         ctx.set_global_style(doc_style);
         if self.integrated() && !presenting {

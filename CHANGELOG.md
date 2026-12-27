@@ -2,6 +2,12 @@
 
 Newest first. A heading is `## <version> · <date>`; each line starts with New, Improved, Fixed or Removed. Each release's notes on GitHub show its own entry and the two before it.
 
+## 1.19 · 2026-12-27
+
+- New: a pop-up tells you when a new version is out. On Ubuntu and Debian it installs it when you press **Update**. You can skip a version, or turn the daily check off in **Settings**.
+- Fixed: **Settings** shows the right version, without "development build".
+- Improved: texts about the other apps use their new names, such as Reefora PDF.
+
 ## 1.18 · 2026-12-24
 
 - New: each app counts how many devices use it. Once a day it sends its version, the system and a code that changes every month, no name and no documents. Turn it off with **Count this device** in **Settings**.

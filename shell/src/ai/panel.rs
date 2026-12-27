@@ -330,7 +330,7 @@ pub fn float_bar(app: &mut SuiteApp, ctx: &egui::Context) {
                 }
             }
             #[cfg(all(unix, not(target_os = "macos")))]
-            if menu_item(ui, "Read aloud    Ctrl+Shift+U", speaker_color, false).on_hover_text("Read the selection with your Piper voice (as in Inkwell PDF)").clicked() {
+            if menu_item(ui, "Read aloud    Ctrl+Shift+U", speaker_color, false).on_hover_text("Read the selection with your Piper voice (as in Reefora PDF)").clicked() {
                 read = true;
             }
             ui.add_space(2.0);
