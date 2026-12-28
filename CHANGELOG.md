@@ -2,6 +2,12 @@
 
 Newest first. A heading is `## <version> · <date>`; each line starts with New, Improved, Fixed or Removed. Each release's notes on GitHub show its own entry and the two before it.
 
+## 1.20 · 2026-12-28
+
+- Fixed: in Writer, a figure caption in a text box stays below its picture instead of running off the page beside it. The text after it follows, as in Microsoft Word.
+- Fixed: on Windows, menus and buttons use the Windows font, Segoe UI, and **Settings** lists the fonts you have installed.
+- Fixed: the **Settings** button shows its name on one line.
+
 ## 1.19 · 2026-12-27
 
 - New: a pop-up tells you when a new version is out. On Ubuntu and Debian it installs it when you press **Update**. You can skip a version, or turn the daily check off in **Settings**.

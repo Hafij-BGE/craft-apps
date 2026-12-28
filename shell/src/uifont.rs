@@ -1,8 +1,9 @@
 //! The interface font every app's menus, ribbons and panels use (Settings › Window ›
 //! Interface): Inter as bundled, the desktop's own interface font, or any installed font.
 //!
-//! Installed fonts come from fontconfig (`fc-match`, `fc-list`), which every Linux desktop has.
-//! Where it's missing, or a font can't be read, the choice falls back to Inter.
+//! Installed fonts come from fontconfig (`fc-match`, `fc-list`), which every Linux desktop has, and
+//! on Windows, which has none, from the font catalogue the documents use. Where a font can't be
+//! found or read, the choice falls back to Inter.
 
 use std::collections::HashMap;
 use std::process::Command;
@@ -30,8 +31,12 @@ pub fn face(font: &UiFont) -> Option<Face> {
     }
 }
 
-/// The desktop's interface font family: GNOME's `font-name`, else fontconfig's sans-serif.
+/// The desktop's interface font family: GNOME's `font-name`, else fontconfig's sans-serif; on
+/// Windows Segoe UI.
 pub fn system_family() -> Option<String> {
+    if cfg!(windows) {
+        return Some(WINDOWS_UI.to_string());
+    }
     static FAMILY: OnceLock<Option<String>> = OnceLock::new();
     FAMILY
         .get_or_init(|| {
@@ -51,12 +56,18 @@ pub fn system_family() -> Option<String> {
         .clone()
 }
 
+/// Windows' own interface font.
+const WINDOWS_UI: &str = "Segoe UI";
+
 const STYLE_WORDS: [&str; 8] = ["Regular", "Bold", "Italic", "Oblique", "Medium", "Light", "Semi-Bold", "SemiBold"];
 
 /// The installed font families an interface can use (TrueType and OpenType), sorted.
 pub fn families() -> &'static [String] {
     static LIST: OnceLock<Vec<String>> = OnceLock::new();
     LIST.get_or_init(|| {
+        if cfg!(windows) {
+            return crate::craft_fonts::FontDb::global().families();
+        }
         let mut out: Vec<String> = ["TrueType", "CFF"]
             .iter()
             .filter_map(|format| run("fc-list", &["--format", "%{family[0]}\n", &format!(":fontformat={format}")]))
@@ -84,7 +95,8 @@ fn inter() -> Option<Face> {
             let bold = get(&["SemiBold", "Bold"]).unwrap_or_else(|| regular.clone());
             Some(Face { key: "Inter".into(), regular, bold })
         }
-        None => installed("Inter"),
+        // Without Inter, Windows shows its own interface font; fontconfig already substitutes one.
+        None => installed("Inter").or_else(|| if cfg!(windows) { installed(WINDOWS_UI) } else { None }),
     }
 }
 
@@ -95,6 +107,14 @@ fn installed(family: &str) -> Option<Face> {
     if let Some(hit) = cache.lock().ok()?.get(family) {
         return hit.clone();
     }
+    let face = if cfg!(windows) { windows_face(family) } else { fontconfig_face(family) };
+    if let Ok(mut c) = cache.lock() {
+        c.insert(family.to_string(), face.clone());
+    }
+    face
+}
+
+fn fontconfig_face(family: &str) -> Option<Face> {
     let read = |style: &str| -> Option<Arc<FontData>> {
         let pattern = format!("{family}:{style}");
         let out = run("fc-match", &["-f", "%{file}\n%{index}", &pattern])?;
@@ -107,14 +127,34 @@ fn installed(family: &str) -> Option<Face> {
         data.index = index;
         Some(Arc::new(data))
     };
-    let face = read("weight=regular").map(|regular| {
+    read("weight=regular").map(|regular| {
         let bold = read("weight=demibold").unwrap_or_else(|| regular.clone());
         Face { key: family.to_string(), regular, bold }
-    });
-    if let Ok(mut c) = cache.lock() {
-        c.insert(family.to_string(), face.clone());
+    })
+}
+
+/// `family` on Windows. Its interface font is read straight from the font folder, so that the
+/// first frame doesn't wait for every installed font to be listed.
+fn windows_face(family: &str) -> Option<Face> {
+    if family == WINDOWS_UI {
+        let root = std::env::var_os("WINDIR").map_or_else(|| "C:\\Windows".into(), std::path::PathBuf::from);
+        let read = |file: &str| std::fs::read(root.join("Fonts").join(file)).ok().map(|b| Arc::new(FontData::from_owned(b)));
+        if let Some(regular) = read("segoeui.ttf") {
+            let bold = read("seguisb.ttf").or_else(|| read("segoeuib.ttf")).unwrap_or_else(|| regular.clone());
+            return Some(Face { key: family.to_string(), regular, bold });
+        }
     }
-    face
+    let db = crate::craft_fonts::FontDb::global();
+    if !db.has_family(family) {
+        return None;
+    }
+    let read = |style: &str| {
+        let face = db.face(family, style);
+        let mut data = FontData::from_owned(face.data().to_vec());
+        data.index = face.index();
+        Arc::new(data)
+    };
+    Some(Face { key: family.to_string(), regular: read("Regular"), bold: read("Bold") })
 }
 
 fn run(cmd: &str, args: &[&str]) -> Option<String> {
@@ -135,6 +175,16 @@ mod tests {
     fn inter_is_bundled_when_the_craft_fonts_are() {
         if crate::craft_fonts::CRAFT_FONTS.iter().any(|f| f.family == "Inter") {
             assert_eq!(face(&UiFont::Inter).map(|f| f.key).as_deref(), Some("Inter"));
+        }
+    }
+
+    #[test]
+    fn the_system_font_is_found_without_falling_back() {
+        // On Windows there is no fontconfig: the system font fell back to a wider Inter (fix 20).
+        if cfg!(windows) {
+            assert_eq!(face(&UiFont::System).map(|f| f.key).as_deref(), Some("Segoe UI"));
+            assert!(families().iter().any(|f| f == "Arial"), "the font list is empty");
+            assert_eq!(face(&UiFont::Family("Arial".into())).map(|f| f.key).as_deref(), Some("Arial"));
         }
     }
 

@@ -120,8 +120,16 @@ pub struct SuiteApp {
     logo_shown: crate::settings::Logo,
 }
 
-/// Width of the Settings button in the title row.
-const SETTINGS_W: f32 = 70.0;
+/// Room beside the Settings button's label, inside its pill, and around the pill.
+const SETTINGS_PAD: f32 = 10.0;
+const SETTINGS_GAP: f32 = 6.0;
+
+/// Width of the Settings button in the title row, from its label: the interface font differs from
+/// one system to the next, and a fixed width broke the word in two on Windows.
+fn settings_w(ctx: &egui::Context) -> f32 {
+    let label = ctx.fonts_mut(|f| f.layout_no_wrap("Settings".into(), egui::FontId::proportional(13.0), egui::Color32::WHITE).size().x);
+    (label + 2.0 * SETTINGS_PAD).ceil() + SETTINGS_GAP
+}
 
 /// How close to the window's edge a press resizes the window (tabs in the title bar).
 const EDGE: f32 = 6.0;
@@ -1044,7 +1052,7 @@ impl eframe::App for SuiteApp {
         let strip = self.offer_strip(&ctx, self.settings.doc_tabs && !presenting);
         let ai_w = self.ai_button_w();
         let controls = self.integrated() && !presenting;
-        let end = if presenting { 0.0 } else { ai_w + SETTINGS_W + if controls { crate::tabbar::WINDOW_CONTROLS_W } else { 0.0 } };
+        let end = if presenting { 0.0 } else { ai_w + settings_w(&ctx) + if controls { crate::tabbar::WINDOW_CONTROLS_W } else { 0.0 } };
         // An app without a top row of its own gets a slim one for the buttons.
         if !presenting && !in_app_title && (controls || ai_w > 0.0) {
             self.slim_title_row(ui);
@@ -1127,10 +1135,12 @@ impl SuiteApp {
     /// The Settings button at the right end of the title row: Office settings (also Ctrl+,).
     fn settings_button(&mut self, ui: &mut egui::Ui, h: f32) {
         // A pill of its own colours, readable on any bar, centred in the row.
+        let w = settings_w(ui.ctx());
         let r = ui
-            .allocate_ui_with_layout(egui::vec2(SETTINGS_W, h), egui::Layout::top_down(egui::Align::Center), |ui| {
+            .allocate_ui_with_layout(egui::vec2(w, h), egui::Layout::top_down(egui::Align::Center), |ui| {
                 ui.add_space(((h - 28.0) / 2.0).max(0.0));
-                ui.add_sized([SETTINGS_W - 6.0, 28.0], egui::Button::new(egui::RichText::new("Settings").size(13.0).strong().color(egui::Color32::WHITE)).fill(egui::Color32::from_rgb(59, 91, 219)).corner_radius(255))
+                ui.spacing_mut().button_padding.x = 0.0;
+                ui.add_sized([w - SETTINGS_GAP, 28.0], egui::Button::new(egui::RichText::new("Settings").font(egui::FontId::proportional(13.0)).strong().color(egui::Color32::WHITE)).wrap_mode(egui::TextWrapMode::Extend).fill(egui::Color32::from_rgb(59, 91, 219)).corner_radius(255))
             })
             .inner;
         if r.on_hover_text("Office settings (Ctrl+,)").clicked() {
@@ -1141,7 +1151,7 @@ impl SuiteApp {
     /// Ask AI's button and, with `controls`, minimize / maximize / close, at the right end of the
     /// app's own top row.
     fn top_right(&mut self, ctx: &egui::Context, area: egui::Rect, h: f32, controls: bool) {
-        let w = self.ai_button_w() + SETTINGS_W + if controls { crate::tabbar::WINDOW_CONTROLS_W } else { 0.0 };
+        let w = self.ai_button_w() + settings_w(ctx) + if controls { crate::tabbar::WINDOW_CONTROLS_W } else { 0.0 };
         egui::Area::new(egui::Id::new("craft_app_top_right"))
             .order(egui::Order::Middle)
             .fixed_pos(egui::pos2(area.max.x - w, area.min.y))

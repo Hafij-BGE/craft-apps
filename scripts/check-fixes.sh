@@ -51,6 +51,9 @@ CHECKS='
 19|apps/word/Cargo.toml|"accesskit", "clipboard", "links"
 19|apps/powerpoint/Cargo.toml|"clipboard"
 19|apps/excel/Cargo.toml|"clipboard"
+20|upstream/wordcraft/crates/layout/src/para/lines.rs|ClKind::Object(k) => !bk.rules.contains(&k),
+21|shell/src/uifont.rs|if cfg!(windows) { windows_face(family) }
+22|shell/src/app.rs|fn settings_w(ctx: &egui::Context) -> f32 {
 9|apps/word/src/main.rs|mod shot;
 9|shell/src/shot.rs|CRAFT_SUITE_SCREENSHOT
 '
