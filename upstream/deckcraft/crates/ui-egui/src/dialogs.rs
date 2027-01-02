@@ -115,6 +115,7 @@ impl SlideApp {
     /// Queues an open for the main window's dialog pump.
     /// Opens dialog `id` (Craft Suite: public, for the menu the suite draws).
     pub fn open_dialog(&mut self, id: &str, params: Value) {
+        self.palette_open = false;
         self.dialogs.requests.push(DialogRequest { id: id.into(), params });
     }
 }
