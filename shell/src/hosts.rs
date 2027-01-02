@@ -510,6 +510,10 @@ impl Doc {
             Doc::Grid(t) => {
                 crate::ctxmenu::take_keys(&mut t.menus, raw);
                 t.app.raw_input_hook(ctx, raw);
+                // The craft runtime's root values: GridCraft's theme for the controls it draws with
+                // craft-ui (the font and number boxes are white in the dark theme without it), and
+                // the links and dialogs they asked for.
+                t.app.before_input(ctx);
                 hold_escapes(raw);
             }
         }
@@ -533,6 +537,8 @@ impl Doc {
             Doc::Grid(t) => {
                 t.app.logic(ctx);
                 t.app.poll_printing(ctx);
+                // As for WordCraft: the suite decides about closing its window itself.
+                craft::ui::shell::embed::logic(ctx, || craft::ui::shell::embed::CloseDecision::Close);
             }
         }
     }
@@ -620,6 +626,7 @@ impl Doc {
             }
             #[cfg(feature = "sheet")]
             Doc::Grid(t) => {
+                gridcraft_ui_egui::framework::before_ui(ui.ctx(), &*frame);
                 give_back_escapes(ui.ctx());
                 crate::ctxmenu::grid_before(&mut t.app);
                 t.app.ui(ui);
@@ -1059,6 +1066,14 @@ impl GridTab {
         app.after_engine();
         grid_load_prefs(&mut app);
         GridTab { app, context_ready: false, menus: Default::default() }
+    }
+}
+
+/// Installs the craft runtime GridCraft draws its controls with, once, from eframe's creation
+/// context (as GridCraft's `main.rs` does).
+pub fn grid_install_runtime(ctx: &egui::Context) {
+    if let Err(e) = gridcraft_ui_egui::framework::install(ctx) {
+        log::warn!("GridCraft: the runtime could not be installed: {e}");
     }
 }
 

@@ -70,6 +70,8 @@ pub fn run() -> std::process::ExitCode {
         Box::new(move |cc| {
             #[cfg(feature = "word")]
             hosts::word_install_runtime(&cc.egui_ctx);
+            #[cfg(all(feature = "sheet", not(feature = "word")))]
+            hosts::grid_install_runtime(&cc.egui_ctx);
             #[cfg(feature = "slide")]
             if let Some(window) = cc.winit_window() {
                 let window = window.clone();

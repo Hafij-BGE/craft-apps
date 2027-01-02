@@ -54,6 +54,9 @@ CHECKS='
 20|upstream/wordcraft/crates/layout/src/para/lines.rs|ClKind::Object(k) => takes_room(c) && !bk.rules.contains(&k),
 21|shell/src/uifont.rs|if cfg!(windows) { windows_face(family) }
 22|shell/src/app.rs|fn settings_w(ctx: &egui::Context) -> f32 {
+23|shell/src/run.rs|hosts::grid_install_runtime(&cc.egui_ctx);
+23|shell/src/hosts.rs|t.app.before_input(ctx);
+23|shell/src/hosts.rs|gridcraft_ui_egui::framework::before_ui(ui.ctx(), &*frame);
 9|apps/word/src/main.rs|mod shot;
 9|shell/src/shot.rs|CRAFT_SUITE_SCREENSHOT
 '

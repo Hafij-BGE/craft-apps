@@ -32,6 +32,7 @@ If a check fails after a sync, port the fix to the new code. Never delete the ch
 | 20 | An inline picture, shape or text box too wide for the gap beside a floating picture goes below it whole, as a word does. It stayed in the gap and ran off the page (a figure caption in an inline text box, the paragraph after it squeezed beside the picture too). A horizontal rule still keeps its line. | `upstream/wordcraft/crates/layout/src/para/lines.rs` `moves_on` | wide-inline-beside-float |
 | 21 | Windows: the interface uses the system font (Segoe UI), and Settings lists the installed fonts. Both were looked up with fontconfig only, which Windows lacks, so the interface fell back to a wider font. | `shell/src/uifont.rs` `windows_face` | windows-ui-font |
 | 22 | The Settings button is as wide as its label in any font. Its fixed width broke the word in two lines ("Setting / s") on Windows. | `shell/src/app.rs` `settings_w` | windows-ui-font |
+| 23 | Sheets runs the craft runtime as GridCraft's own app does: installed at the start, given its input before each frame, its close path and its window. Without it the controls GridCraft draws with craft-ui keep the light theme (white font and number boxes in the dark theme). | `shell/src/run.rs`, `shell/src/hosts.rs` `Doc::Grid` | sheets-runtime |
 
 ## Checking a UI fix
 
