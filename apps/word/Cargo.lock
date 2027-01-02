@@ -9699,11 +9699,11 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-control-key"
-version = "0.21.0"
+version = "0.22.0"
 
 [[package]]
 name = "wordcraft-doc"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "base64 0.23.1",
  "craft-codepage",
@@ -9719,7 +9719,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-docbin"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "craft-doc-binary",
  "craft-wordmodel",
@@ -9730,7 +9730,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-docx"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "craft-docx",
  "craft-wordmodel",
@@ -9743,7 +9743,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-engine"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "chrono",
  "craft-codepage",
@@ -9781,7 +9781,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-fonts"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "brotli-decompressor 5.0.3",
  "craft-font-files",
@@ -9797,7 +9797,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-formats"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "chrono",
  "craft-flow",
@@ -9824,7 +9824,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-geom"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "craft-image-codecs",
  "craft-tiff",
@@ -9834,7 +9834,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-layout"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "craft-metafile",
  "craft-proof",
@@ -9854,7 +9854,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-pdf"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "chrono",
  "craft-metafile",
@@ -9872,7 +9872,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-render"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "craft-metafile",
  "image",
@@ -9886,7 +9886,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-ui-egui"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "chrono",
  "craft 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
@@ -9918,7 +9918,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-zotero"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "log",
  "serde_json",

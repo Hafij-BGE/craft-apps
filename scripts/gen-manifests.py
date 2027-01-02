@@ -9,6 +9,7 @@ egui = "0.37"
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "wgpu", "accesskit", "clipboard", "links", "wayland", "x11"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 log = "0.4"
 image = { version = "0.25", default-features = false, features = ["png"] }
 rfd = "0.17"
@@ -43,7 +44,7 @@ sheet = []
 ai = ["dep:craft-ai-core"]
 webview = ["dep:wry", "dep:gtk", "dep:gdkx11", "dep:webkit2gtk", "dep:x11-dl"]
 
-[build-dependencies]
+{dev}[build-dependencies]
 winresource = "0.1"
 
 [profile.dev.package."*"]
@@ -54,6 +55,11 @@ opt-level = 3
 lto = "thin"
 codegen-units = 16
 debug = 0
+'''
+WORD_DEV = '''# used by the tests in upstream/wordcraft/apps/wordcraft/src/prefs.rs
+[dev-dependencies]
+wordcraft-doc = { path = "../../upstream/wordcraft/crates/doc" }
+
 '''
 APPS = {
  "word": dict(up="wordcraft", feat="word", bin="craft-word", title="Word", deps='''
@@ -112,5 +118,5 @@ path = "src/main.rs"
 [dependencies]
 '''
     deps = c["deps"].replace("@CL@", rev).strip()
-    toml = head + deps + "\n" + COMMON.replace("{feat}", c["feat"]) + "\n[patch.crates-io]\n" + patch_of(c["up"]) + "\n"
+    toml = head + deps + "\n" + COMMON.replace("{feat}", c["feat"]).replace("{dev}", WORD_DEV if app == "word" else "") + "\n[patch.crates-io]\n" + patch_of(c["up"]) + "\n"
     (d/"Cargo.toml").write_text(toml); print("wrote", d/"Cargo.toml")
