@@ -53,12 +53,13 @@ fn an_inline_box_that_fits_the_gap_stays_beside_the_picture() {
 }
 
 /// A floating picture's anchor takes no room, so it asks for no wider span: a list label that runs
-/// past the gap doesn't send the anchor, and the horizontal rule after it, below the picture.
+/// past the 20 pt gap at the picture's left doesn't send the anchor, and the horizontal rule after
+/// it, below the picture.
 #[test]
 fn an_anchor_past_the_gap_keeps_the_rule_beside_the_picture() {
     let mut d = Document::new();
     let w = d.last_section.text_width();
-    let float = Float { wrap: Wrap::Square, h_rel: Anchor::Column, v_rel: Anchor::Paragraph, ..Default::default() };
+    let float = Float { wrap: Wrap::Square, h_rel: Anchor::Column, v_rel: Anchor::Paragraph, x: 20.0, ..Default::default() };
     let mut rule = rect_shape(w, 1.5, Float::default());
     let InlineObject::Shape { extra, .. } = &mut rule else { panic!("a rule is a shape") };
     extra.hr = Some(HorizontalRule { pct: 100.0, align: Align::Left, standard: true });

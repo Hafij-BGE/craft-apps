@@ -2,6 +2,19 @@
 
 Newest first. A heading is `## <version> · <date>`; each line starts with New, Improved, Fixed or Removed. Each release's notes on GitHub show its own entry and the two before it.
 
+## 1.21 · 2027-01-02
+
+- Improved: Writer, Slides and Sheets are updated with the latest WordCraft, DeckCraft and GridCraft.
+- New: in Writer, **Home**, **Bullets** has **Define New Bullet** and **Change List Level**. Your own bullets stay in the list for next time.
+- New: in Sheets, you can choose the column width new workbooks start with.
+- Improved: in Writer, page numbers you insert while **Track Changes** is on are marked as a change.
+- Improved: in Writer, Enter starts a new line in a reply to a comment.
+- Improved: in Sheets, Hindi and Gujarati text shows properly in PDF files, instead of as boxes, when a font for it is installed.
+- Fixed: in Writer, a heading keeps its style when you paste text in front of it.
+- Fixed: in Slides, pasted slides join the section you paste them into, and copied slides keep their comments.
+- Fixed: in Slides, **Pause** and **Reset** work in Presenter View while all slides are shown.
+- Fixed: in Sheets, a filter is applied again after you sort.
+
 ## 1.20 · 2026-12-28
 
 - Fixed: in Writer, a figure caption in a text box stays below its picture instead of running off the page beside it. The text after it follows, as in Microsoft Word.
